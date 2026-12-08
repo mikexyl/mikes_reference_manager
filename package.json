@@ -19,6 +19,7 @@
     "e2e:extension": "node tests/e2e/extension.mjs",
     "dist": "node scripts/fetch-rclone.mjs && electron-vite build && electron-builder",
     "dist:linux": "node scripts/fetch-rclone.mjs linux x64 && electron-vite build && electron-builder --linux AppImage",
+    "dist:mac": "node scripts/fetch-rclone.mjs darwin arm64 && node scripts/fetch-rclone.mjs darwin x64 && electron-vite build && electron-builder --mac",
     "fetch-rclone": "node scripts/fetch-rclone.mjs"
   },
   "dependencies": {

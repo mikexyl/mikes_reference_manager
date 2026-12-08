@@ -9,6 +9,7 @@ import { Sidebar, type View } from './components/Sidebar'
 import { StatusBar } from './components/StatusBar'
 import { collectionSubtree, useLibrary, useSyncStatus } from './useLibrary'
 import { ContextMenuProvider, errorText, Icon, ToastProvider, useToast } from './ui'
+import { shortcut } from './keys'
 
 export interface ReaderTab {
   key: string
@@ -189,6 +190,7 @@ function Shell() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [activeTab])
+  useEffect(() => window.api.onOpenSettings(() => setShowSettings('general')), [])
 
   // Dropping files anywhere adds them (dropping on an item row attaches instead; see ItemTable).
   useEffect(() => {
@@ -255,7 +257,7 @@ function Shell() {
                   e.stopPropagation()
                   closeTab(t.key)
                 }}
-                title="Close (Ctrl+W)"
+                title={`Close (${shortcut('W')})`}
               >
                 <Icon name="x" size={12} />
               </button>
@@ -263,7 +265,7 @@ function Shell() {
           ))}
         </div>
         <div className="toolbar-right">
-          <button className="icon-btn" title="Settings (Ctrl+,)" onClick={() => setShowSettings('general')}>
+          <button className="icon-btn" title={`Settings (${shortcut(',')})`} onClick={() => setShowSettings('general')}>
             <Icon name="settings" />
           </button>
         </div>
@@ -299,7 +301,7 @@ function Shell() {
             </button>
             <div className="search-box">
               <Icon name="search" />
-              <input ref={searchRef} placeholder="Search (Ctrl+F)" value={query} onChange={(e) => setQuery(e.target.value)} />
+              <input ref={searchRef} placeholder={`Search (${shortcut('F')})`} value={query} onChange={(e) => setQuery(e.target.value)} />
               {query && (
                 <button className="icon-btn small" onClick={() => setQuery('')}>
                   <Icon name="x" size={12} />

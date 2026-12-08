@@ -122,7 +122,10 @@ async function main(): Promise<void> {
     if (line.trim()) send(EVENT_CHANNELS.authLine, line)
   }
 
-  type Handlers = Omit<Api, 'onDelta' | 'onSyncStatus' | 'onAuthLine' | 'onImportProgress' | 'onConnectorStatus' | 'pathForFile'>
+  type Handlers = Omit<
+    Api,
+    'onDelta' | 'onSyncStatus' | 'onAuthLine' | 'onImportProgress' | 'onConnectorStatus' | 'onOpenSettings' | 'pathForFile'
+  >
   const handlers: Handlers = {
     getSnapshot: async () => store.snapshot(),
     addIdentifier: (input, collectionId) => library.addByIdentifier(input, collectionId),
@@ -233,7 +236,31 @@ async function main(): Promise<void> {
   const isMac = process.platform === 'darwin'
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
-      ...(isMac ? [{ role: 'appMenu' as const }] : []),
+      // macOS keeps Settings… in the app menu; elsewhere the gear button and Ctrl+, open it.
+      ...(isMac
+        ? [
+            {
+              label: app.name,
+              submenu: [
+                { role: 'about' as const },
+                { type: 'separator' as const },
+                {
+                  label: 'Settings…',
+                  accelerator: 'Cmd+,',
+                  click: () => send(EVENT_CHANNELS.openSettings, null)
+                },
+                { type: 'separator' as const },
+                { role: 'services' as const },
+                { type: 'separator' as const },
+                { role: 'hide' as const },
+                { role: 'hideOthers' as const },
+                { role: 'unhide' as const },
+                { type: 'separator' as const },
+                { role: 'quit' as const }
+              ]
+            }
+          ]
+        : []),
       { role: 'fileMenu' },
       { role: 'editMenu' },
       { role: 'viewMenu' },

@@ -82,6 +82,8 @@ export interface Api {
   /** Copies the extension to a folder that stays put, opens it, and returns its path. */
   showExtensionFolder(): Promise<string>
   onConnectorStatus(cb: (s: ConnectorStatus) => void): () => void
+  /** The app menu's Settings… item (macOS). */
+  onOpenSettings(cb: () => void): () => void
 
   openExternal(url: string): Promise<void>
 }
@@ -92,5 +94,6 @@ export const EVENT_CHANNELS = {
   syncStatus: 'event:syncStatus',
   authLine: 'event:authLine',
   importProgress: 'event:importProgress',
-  connectorStatus: 'event:connectorStatus'
+  connectorStatus: 'event:connectorStatus',
+  openSettings: 'event:openSettings'
 } as const

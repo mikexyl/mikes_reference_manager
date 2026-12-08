@@ -1,0 +1,108 @@
+# Builds the macOS and Linux apps.
+#   - Pushing a tag like v0.2.0 creates a draft GitHub release with the files attached;
+#     check it, then press Publish on the release page.
+#   - "Run workflow" on the Actions tab builds the same files as workflow artifacts only.
+name: Build and release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    runs-on: macos-15 # Apple Silicon; the Intel build is made on it too
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Build the apps (arm64 and x64)
+        run: npm run dist:mac -- --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Check the signatures
+        run: |
+          for app in dist/mac-arm64/*.app dist/mac/*.app; do
+            codesign --verify --deep --strict --verbose=2 "$app"
+            codesign -dv "$app/Contents/Resources/rclone/rclone" 2>&1 | grep -E 'Signature|Format'
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac
+          path: dist/*.dmg
+          if-no-files-found: error
+      - name: End-to-end test (Apple Silicon build)
+        run: npm run e2e
+        env:
+          RM_APP_EXECUTABLE: dist/mac-arm64/Reference Manager.app/Contents/MacOS/Reference Manager
+      - name: End-to-end test (Intel build, under Rosetta)
+        run: |
+          if ! arch -x86_64 /usr/bin/true 2>/dev/null; then
+            echo "Rosetta is not installed on this runner; skipping."
+            exit 0
+          fi
+          npm run e2e
+        env:
+          RM_APP_EXECUTABLE: dist/mac/Reference Manager.app/Contents/MacOS/Reference Manager
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac-test-screenshots
+          path: test-results/
+          if-no-files-found: ignore
+
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Tag matches the version in package.json
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          version=$(node -p "require('./package.json').version")
+          [ "${GITHUB_REF_NAME#v}" = "$version" ] || { echo "Tag $GITHUB_REF_NAME but package.json says $version"; exit 1; }
+      - run: npm ci
+      - run: npm run typecheck
+      - name: Unit tests (with the bundled rclone)
+        run: |
+          node scripts/fetch-rclone.mjs linux x64
+          PATH="$PWD/resources/rclone/linux-x64:$PATH" npm test
+      - name: Build the AppImage
+        run: npm run dist:linux -- --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: dist/*.AppImage
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [mac, linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: '{mac,linux}'
+          merge-multiple: true
+          path: files
+      - name: Create a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          ls -l files
+          gh release create "$TAG" files/* --repo "$GITHUB_REPOSITORY" --draft \
+            --title "Reference Manager ${TAG#v}" --generate-notes

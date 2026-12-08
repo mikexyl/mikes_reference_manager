@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Annotation, AnnotationType, Item } from '@shared/types'
 import { newId, nowIso } from '@shared/util'
 import { errorText, Icon, useToast } from '../ui'
+import { shortcut } from '../keys'
 import type { ReaderTab } from '../App'
 import { loadPdfjs, type PdfjsBundle } from '../pdfjs'
 
@@ -483,7 +484,7 @@ export function Reader({ tab, item, active }: { tab: ReaderTab; item?: Item; act
         />
         <span className="muted">/ {pages}</span>
         <span className="divider" />
-        <button className="icon-btn" title="Zoom out (Ctrl -)" onClick={() => viewer()?.decreaseScale()}>
+        <button className="icon-btn" title={`Zoom out (${shortcut('-')})`} onClick={() => viewer()?.decreaseScale()}>
           <Icon name="zoomOut" />
         </button>
         <select
@@ -499,7 +500,7 @@ export function Reader({ tab, item, active }: { tab: ReaderTab; item?: Item; act
           <option value="1.5">150%</option>
           <option value="2">200%</option>
         </select>
-        <button className="icon-btn" title="Zoom in (Ctrl +)" onClick={() => viewer()?.increaseScale()}>
+        <button className="icon-btn" title={`Zoom in (${shortcut('+')})`} onClick={() => viewer()?.increaseScale()}>
           <Icon name="zoomIn" />
         </button>
         <span className="divider" />
@@ -555,7 +556,7 @@ export function Reader({ tab, item, active }: { tab: ReaderTab; item?: Item; act
             </button>
           </div>
         ) : (
-          <button className="icon-btn" title="Find (Ctrl+F)" onClick={() => setFindOpen(true)}>
+          <button className="icon-btn" title={`Find (${shortcut('F')})`} onClick={() => setFindOpen(true)}>
             <Icon name="search" />
           </button>
         )}

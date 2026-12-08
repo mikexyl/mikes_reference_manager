@@ -39,7 +39,16 @@ linux:
 appImage:
   artifactName: ReferenceManager-${version}-${arch}.AppImage
 mac:
-  target: [dmg]
+  target:
+    - target: dmg
+      arch: [arm64, x64]
   category: public.app-category.productivity
+  icon: build/icon-mac.png
+  # There is no Apple Developer ID, so the app is signed ad hoc: Apple Silicon refuses
+  # to run unsigned code at all. Gatekeeper still asks on first open (see README).
+  identity: '-'
+  hardenedRuntime: false
+dmg:
+  artifactName: ReferenceManager-${version}-${arch}.${ext}
 win:
   target: [nsis]
