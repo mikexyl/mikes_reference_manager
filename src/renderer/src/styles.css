@@ -1247,6 +1247,24 @@ code {
 .import-opts {
   margin: 14px 0;
 }
+.paired-row,
+.folder-path {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 8px 0;
+}
+.folder-path code {
+  word-break: break-all;
+}
+.steps {
+  margin: 0 0 10px;
+  padding-left: 20px;
+}
+.steps li {
+  margin: 6px 0;
+}
 .import-progress,
 .import-result {
   margin-top: 12px;

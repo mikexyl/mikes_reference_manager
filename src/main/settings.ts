@@ -10,7 +10,9 @@ const DEFAULTS: Omit<Settings, 'deviceId' | 'deviceName'> = {
   remotePath: 'ReferenceManager',
   rclonePath: '',
   rcloneConfig: '',
-  autoSyncMinutes: 5
+  autoSyncMinutes: 5,
+  connectorEnabled: true,
+  connectorToken: ''
 }
 
 export class SettingsStore {

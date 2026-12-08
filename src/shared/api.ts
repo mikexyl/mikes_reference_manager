@@ -2,6 +2,7 @@ import type {
   AddResult,
   Annotation,
   Collection,
+  ConnectorStatus,
   ImportProgress,
   Item,
   LibraryDelta,
@@ -73,6 +74,15 @@ export interface Api {
   importZotero(opts: ZoteroImportOptions): Promise<ZoteroImportResult>
   onImportProgress(cb: (p: ImportProgress) => void): () => void
 
+  // browser extension
+  connectorStatus(): Promise<ConnectorStatus>
+  setConnectorEnabled(enabled: boolean): Promise<ConnectorStatus>
+  /** Forgets every connected browser; each has to be allowed again. */
+  disconnectBrowsers(): Promise<ConnectorStatus>
+  /** Copies the extension to a folder that stays put, opens it, and returns its path. */
+  showExtensionFolder(): Promise<string>
+  onConnectorStatus(cb: (s: ConnectorStatus) => void): () => void
+
   openExternal(url: string): Promise<void>
 }
 
@@ -81,5 +91,6 @@ export const EVENT_CHANNELS = {
   delta: 'event:delta',
   syncStatus: 'event:syncStatus',
   authLine: 'event:authLine',
-  importProgress: 'event:importProgress'
+  importProgress: 'event:importProgress',
+  connectorStatus: 'event:connectorStatus'
 } as const

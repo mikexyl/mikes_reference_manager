@@ -33,9 +33,12 @@ src/main/        Electron main process
   metadata.ts      DOI / arXiv / ISBN / title lookups
   pdfinfo.ts       finds a DOI, arXiv ID and title inside a PDF
   zotero.ts        reads a copy of zotero.sqlite
+  connector.ts     the local server the browser extension talks to (127.0.0.1:23120)
+  webpage.ts       reads a page the extension captured: Highwire, Dublin Core, PRISM, JSON-LD, the URL
   settings.ts
 src/preload/     the contextBridge API exposed as window.api
 src/renderer/    the React UI; the reader uses pdf.js's PDFViewer
+extension/       the Chrome extension (Manifest V3, plain JavaScript, no build step)
 tests/           vitest unit tests; e2e/smoke.mjs drives the real app with Playwright
 scripts/         fetch-rclone.mjs (bundled rclone), demo-media.mjs (README images)
 ```
@@ -65,6 +68,60 @@ scripts/         fetch-rclone.mjs (bundled rclone), demo-media.mjs (README image
   uploaded), `library/mirror/` (copy of the cloud's `meta/`), `library/files/`
   (PDF cache), `library/state.json`.
 
+## Browser extension
+
+`extension/` is a Manifest V3 extension in plain JavaScript, so there is nothing to
+build. While working on it, load it with **Load unpacked** straight from the
+repository, and click its reload button in `chrome://extensions` after changing
+`background.js`.
+
+The packaged app carries it in `resources/browser-extension/`. Settings → Browser
+copies it to `<data folder>/browser-extension/`, because Chrome keeps reading an
+unpacked extension from where it was loaded and an AppImage is mounted somewhere new
+each time it starts. At start-up the app refreshes that copy when `version` in
+`manifest.json` differs, so bump the version with every change to the extension.
+
+How a save goes:
+
+1. The popup asks the service worker (`background.js`) to save the tab, then follows
+   its progress in `chrome.storage.session`, so closing the popup doesn't stop it.
+2. The service worker reads the page's `<meta>` tags, JSON-LD and address with
+   `chrome.scripting.executeScript` and posts them to the app.
+3. The app (`webpage.ts`, `Library.saveWebPage`) finds a DOI, arXiv ID or ISBN, looks
+   it up as the add box does, fills gaps from the page's own tags, and creates the
+   item; a page without an identifier becomes an item from its tags. It answers with
+   the PDF link it found (`citation_pdf_url`, or arXiv's).
+4. The service worker downloads the PDF with the browser's cookies, follows one HTML
+   viewer frame if the site wraps the PDF in one (IEEE does), tries from inside the
+   page as a last resort, and posts the bytes to the app.
+
+The page is interpreted in the app rather than the extension, so better detection
+ships with the app and the extension rarely needs reloading.
+
+Every web page can send requests to 127.0.0.1, so the server refuses requests that
+carry a web page's `Origin`, requires `Host` to be `127.0.0.1` or `localhost` (against
+DNS rebinding), sends no CORS headers, and wants a bearer token for everything except
+`/ping` and `/pair`. The token is made when you **Allow** the extension's `/pair`
+request in the app's dialog, and is kept in `settings.json` (`connectorToken`) and in
+the extension's `chrome.storage.local`. `RM_CONNECTOR_PORT` moves the server, but the
+extension has port 23120 written in.
+
+| Endpoint                                   | What it does                                                   |
+| ------------------------------------------ | -------------------------------------------------------------- |
+| `GET /connector/ping`                      | App name and version, and whether the token is valid           |
+| `POST /connector/pair`                     | Asks the user in a dialog; returns the token                   |
+| `GET /connector/collections`               | Collections in sidebar order, with their depth                 |
+| `POST /connector/save`                     | `{ page, collectionId }`: the item, and a PDF link to download |
+| `POST /connector/attach?itemId&url`        | PDF bytes, attached to the item                                |
+| `POST /connector/savePdf?url&collectionId` | PDF bytes of a PDF open in a tab, saved as a new item          |
+| `POST /connector/move`                     | `{ itemId, add, remove }`, for changing Save to after saving   |
+
+**Publishing.** Installing without Developer mode needs the Chrome Web Store: a
+one-time US$5 developer registration, a review (host access to all sites, which this
+extension needs to download PDFs with your sign-in, gets a closer look), a privacy
+policy and store images. Edge Add-ons and Firefox Add-ons don't charge. Firefox runs
+background scripts rather than a service worker, so it needs a small manifest change.
+
 ## Packaging
 
 ```bash
@@ -91,11 +148,19 @@ those systems.
 npm test                       # unit tests, incl. two-computer sync through a folder with real rclone
 npm run build && npm run e2e   # drives the real app window with Playwright (needs network)
 RM_APP_EXECUTABLE=dist/linux-unpacked/reference-manager npm run e2e   # same, against the packaged app
+npm run build && npm run e2e:extension   # the browser extension in a real Chrome (needs network, port 23120)
 ```
 
 The end-to-end test adds papers by arXiv ID and DOI, checks that the PDF text
 layer lines up with the rendered page, highlights text, syncs to a local folder
 standing in for the cloud, and opens the library on a second "computer".
+
+The extension test starts the app and Google Chrome (`CHROME=` picks another
+binary), loads the extension through the DevTools protocol (Chrome no longer accepts
+`--load-extension`; `Extensions.loadUnpacked` needs a pipe connection, hence the small
+client in the script), answers the app's dialog itself, and saves an arXiv page, a
+PLOS article into a collection, a plain web page and a PDF tab. Screenshots of the
+popup go to `test-results/`.
 
 ## Screenshots and demo GIF
 

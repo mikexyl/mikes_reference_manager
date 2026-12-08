@@ -19,7 +19,34 @@ import { downloadPdf, lookup, lookupArxiv, lookupDoi, parseIdentifier, searchByT
 import { readPdfInfo } from './pdfinfo'
 import { writeFileAtomic, type LibraryState, type LibraryStore } from './store'
 import type { SyncEngine } from './sync'
+import { identifierFromUrl, mergePageData, readPage, type PageCapture } from './webpage'
 import { readZoteroLibrary } from './zotero'
+
+/** What saving from the browser extension did. */
+export interface BrowserSaveResult {
+  item: Item
+  created: boolean
+  /** This save put the item into the requested collection (so moving it elsewhere may take it out again). */
+  addedToCollection: boolean
+  /** A PDF the extension should download, with the browser's sign-in, and attach. */
+  pdfUrl?: string
+}
+
+function hasPdf(item: Item): boolean {
+  return item.attachments.some((a) => a.contentType === 'application/pdf')
+}
+
+/** Name for a PDF downloaded from `url`. */
+function pdfName(url: string, data?: ItemData): string {
+  if (data?.arxiv) return `${data.arxiv.replace(/\//g, '_')}.pdf`
+  try {
+    const last = decodeURIComponent(new URL(url).pathname.split('/').pop() ?? '')
+    if (/^[^/\\]{1,120}\.pdf$/i.test(last)) return last
+  } catch {
+    /* fall through */
+  }
+  return 'Full text.pdf'
+}
 
 const MIME_BY_EXT: Record<string, string> = {
   pdf: 'application/pdf',
@@ -141,6 +168,88 @@ export class Library {
       }
     }
     return info.title ? { type: 'document', title: info.title } : undefined
+  }
+
+  // ---------- saving from the browser extension ----------
+
+  /** Saves the paper (or ordinary web page) open in the browser. */
+  async saveWebPage(capture: PageCapture, collectionId?: string): Promise<BrowserSaveResult> {
+    const page = readPage(capture)
+    let found: LookupResult | undefined
+    for (const id of page.identifiers) {
+      try {
+        found = await lookup(id)
+        break
+      } catch {
+        /* try the next identifier; the page's own details are the fallback */
+      }
+    }
+    const data = found ? mergePageData(found.data, page.data) : page.data
+    const pdfUrl = page.pdfUrl ?? found?.pdfUrl
+    const target = this.validCollection(collectionId)
+    const existing = this.findDuplicate(data) ?? this.findByUrl(data)
+    if (existing) return this.reuse(existing, target, pdfUrl)
+    const item = this.store.put(this.store.newItem({ data, collections: target ? [target] : [] }))
+    return { item, created: true, addedToCollection: !!target, pdfUrl }
+  }
+
+  /** Saves a PDF open in the browser. Its address is checked for a DOI or arXiv ID first, then the file itself. */
+  async savePdfFromBrowser(bytes: Uint8Array, url: string, collectionId?: string): Promise<BrowserSaveResult> {
+    if (!isPdf(bytes)) throw new Error('The download is not a PDF.')
+    let data: ItemData | undefined
+    const id = identifierFromUrl(url)
+    if (id) {
+      try {
+        data = (await lookup(id)).data
+      } catch {
+        /* read the file instead */
+      }
+    }
+    data ??= (await this.metadataForPdf(bytes)) ?? { type: 'document', title: pdfName(url).replace(/\.pdf$/i, '') }
+    if (!data.URL) data = { ...data, URL: url }
+    const target = this.validCollection(collectionId)
+    const existing = this.findDuplicate(data) ?? this.findByUrl(data)
+    if (existing) {
+      const res = this.reuse(existing, target)
+      return { ...res, item: this.attachPdfFromBrowser(existing.id, bytes, url) }
+    }
+    const item = this.store.put(this.store.newItem({ data, collections: target ? [target] : [] }))
+    return { item: this.attachBytes(item.id, bytes, pdfName(url, data), 'application/pdf'), created: true, addedToCollection: !!target }
+  }
+
+  /** Attaches a PDF the extension downloaded, unless the item already has a file of the same size. */
+  attachPdfFromBrowser(itemId: string, bytes: Uint8Array, url: string): Item {
+    if (!isPdf(bytes)) throw new Error('The download is not a PDF.')
+    const item = this.requireItem(itemId)
+    if (item.attachments.some((a) => a.size === bytes.length)) return item
+    return this.attachBytes(itemId, bytes, pdfName(url, item.data), 'application/pdf')
+  }
+
+  /** Moves a just-saved item to another collection (the extension's "Save to" menu). */
+  moveSavedItem(itemId: string, add?: string, remove?: string): Item {
+    const item = this.requireItem(itemId)
+    const collections = item.collections.filter((c) => c !== remove)
+    const target = this.validCollection(add)
+    if (target && !collections.includes(target)) collections.push(target)
+    return this.store.put({ ...item, collections })
+  }
+
+  private validCollection(id?: string): string | undefined {
+    return id && this.store.getCollection(id) ? id : undefined
+  }
+
+  /** Same web page saved before (only for items without a DOI or arXiv ID, which findDuplicate covers). */
+  private findByUrl(data: ItemData): Item | undefined {
+    if (data.DOI || data.arxiv || !data.URL) return undefined
+    const url = data.URL.replace(/#.*$/, '')
+    return this.store.items().find((it) => !it.trashed && !it.data.DOI && it.data.URL?.replace(/#.*$/, '') === url)
+  }
+
+  private reuse(existing: Item, collectionId: string | undefined, pdfUrl?: string): BrowserSaveResult {
+    const add = !!collectionId && !existing.collections.includes(collectionId)
+    if (add) this.addToCollection([existing.id], collectionId!)
+    const item = this.requireItem(existing.id)
+    return { item, created: false, addedToCollection: add, pdfUrl: hasPdf(item) ? undefined : pdfUrl }
   }
 
   async refreshMetadata(itemId: string): Promise<Item> {

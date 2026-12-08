@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
   PROVIDER_LABELS,
+  type ConnectorStatus,
   type ImportProgress,
   type ProviderType,
   type RcloneInfo,
@@ -12,7 +13,7 @@ import {
 } from '@shared/types'
 import { errorText, Icon, Modal, useToast } from '../ui'
 
-type Tab = 'cloud' | 'import' | 'general'
+type Tab = 'cloud' | 'import' | 'browser' | 'general'
 
 const TYPE_LABELS: Record<string, string> = { drive: 'Google Drive', onedrive: 'OneDrive', dropbox: 'Dropbox' }
 
@@ -30,6 +31,7 @@ export function SettingsDialog({ initialTab, onClose }: { initialTab: Tab; onClo
             [
               ['cloud', 'Cloud storage'],
               ['import', 'Import from Zotero'],
+              ['browser', 'Browser'],
               ['general', 'General']
             ] as const
           ).map(([k, label]) => (
@@ -41,6 +43,7 @@ export function SettingsDialog({ initialTab, onClose }: { initialTab: Tab; onClo
         <div className="settings-body">
           {settings && tab === 'cloud' && <CloudTab settings={settings} setSettings={setSettings} />}
           {tab === 'import' && <ImportTab />}
+          {tab === 'browser' && <BrowserTab />}
           {settings && tab === 'general' && <GeneralTab settings={settings} setSettings={setSettings} />}
         </div>
       </div>
@@ -407,6 +410,108 @@ function ImportTab() {
           )}
         </div>
       )}
+    </div>
+  )
+}
+
+function BrowserTab() {
+  const toast = useToast()
+  const [status, setStatus] = useState<ConnectorStatus>()
+  const [folder, setFolder] = useState<string>()
+  useEffect(() => {
+    void window.api.connectorStatus().then(setStatus)
+    return window.api.onConnectorStatus(setStatus)
+  }, [])
+  const run = async (fn: () => Promise<ConnectorStatus>) => {
+    try {
+      setStatus(await fn())
+    } catch (e) {
+      toast(errorText(e), 'error')
+    }
+  }
+  const getFolder = async () => {
+    try {
+      setFolder(await window.api.showExtensionFolder())
+    } catch (e) {
+      toast(errorText(e), 'error')
+    }
+  }
+
+  return (
+    <div className="browser-tab">
+      <p className="muted small">
+        Save papers from publisher pages, arXiv and PDFs open in Chrome, Edge or Brave with one click. The browser extension sends them to
+        this app, so the app has to be running.
+      </p>
+      <section>
+        <h3>Connection</h3>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={status?.enabled ?? false}
+            disabled={!status}
+            onChange={(e) => void run(() => window.api.setConnectorEnabled(e.target.checked))}
+          />{' '}
+          Let the browser extension save to this library
+        </label>
+        {status?.enabled && status.listening && (
+          <p className="ok-line">
+            <Icon name="check" /> Ready for the extension <span className="muted">(127.0.0.1:{status.port})</span>
+          </p>
+        )}
+        {status?.enabled && !status.listening && status.error && (
+          <p className="err-line">
+            <Icon name="warning" /> {status.error}
+          </p>
+        )}
+        {status?.enabled &&
+          (status.paired ? (
+            <div className="paired-row">
+              <span>A browser is connected.</span>
+              <button className="btn small" onClick={() => void run(() => window.api.disconnectBrowsers())}>
+                Disconnect browsers
+              </button>
+            </div>
+          ) : (
+            <p className="muted small">
+              No browser is connected yet. Click the extension's button on any page and choose Connect; this app then asks you to allow it.
+            </p>
+          ))}
+      </section>
+      <section>
+        <h3>Install the extension</h3>
+        <ol className="steps">
+          <li>
+            <button className="btn small" onClick={() => void getFolder()}>
+              <Icon name="folder" size={14} /> Get the extension folder
+            </button>
+            {folder && (
+              <div className="folder-path">
+                <code>{folder}</code>
+                <button
+                  className="btn small"
+                  onClick={() => void navigator.clipboard.writeText(folder).then(() => toast('Folder path copied', 'success'))}
+                >
+                  Copy
+                </button>
+              </div>
+            )}
+          </li>
+          <li>
+            In Chrome, open <code>chrome://extensions</code> and turn on <b>Developer mode</b> (top right).
+          </li>
+          <li>
+            Click <b>Load unpacked</b> and choose that folder.
+          </li>
+          <li>
+            Pin <b>Reference Manager Connector</b> from the puzzle-piece menu, open a paper and click its button.
+          </li>
+        </ol>
+        <p className="muted small">
+          Edge (<code>edge://extensions</code>) and Brave (<code>brave://extensions</code>) work the same way. When this app is updated,
+          click the reload button on the extension there.
+        </p>
+      </section>
     </div>
   )
 }

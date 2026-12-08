@@ -9,6 +9,8 @@ for your papers.
 
 - **Add papers in one step.** Paste a DOI, arXiv ID, ISBN or title, or drop PDFs on
   the window. The details are looked up online, and arXiv papers come with their PDF.
+- **Save from your browser.** A Chrome extension saves the paper you are reading, with
+  its PDF, in one click, through your browser's sign-in to the publisher.
 - **Read and annotate in the app.** Highlights, underlines, sticky notes and
   comments, with a side panel listing every annotation.
 - **Organize.** Nested collections, tags, notes, search and a trash.
@@ -32,6 +34,7 @@ inside, so there is nothing else to install.
 - [User manual](#user-manual)
   - [The library window](#the-library-window)
   - [Adding papers](#adding-papers)
+  - [Saving from your browser](#saving-from-your-browser)
   - [Editing details](#editing-details)
   - [Collections and tags](#collections-and-tags)
   - [Notes](#notes)
@@ -182,6 +185,46 @@ If a collection is open in the sidebar, new items go into that collection.
 **Duplicates.** If a paper with the same DOI or arXiv ID is already in your library,
 nothing new is created; you get a message and the existing item is selected.
 
+### Saving from your browser
+
+The **Reference Manager Connector** extension for Chrome (Edge and Brave work too)
+adds a button to the browser's toolbar. On a paper's page, click it: the paper is saved
+to your library, with its PDF when the page offers one. The app has to be running.
+
+**Install it once.** The extension isn't in the Chrome Web Store, so you load it from
+the folder that comes with the app:
+
+1. In the app, open Settings → **Browser** and click **Get the extension folder**. This
+   puts a copy of the extension in the app's data folder and opens it.
+2. In Chrome, go to `chrome://extensions` and turn on **Developer mode** (top right).
+3. Click **Load unpacked** and choose that folder.
+4. Click the puzzle-piece icon in the toolbar and pin **Reference Manager Connector**.
+
+**Connect it.** The first time you click the button, the extension offers **Connect**,
+and the app asks you to **Allow** it. That happens once per browser. Settings →
+Browser → **Disconnect browsers** takes the permission back.
+
+**What it saves**
+
+| Page you are on                                                         | What you get                                                                |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| A paper on a publisher site (IEEE, ACM, Springer, Elsevier, Wiley, ...) | The details, looked up by the page's DOI, and the PDF if the page links one |
+| An arXiv abstract page                                                  | The preprint's details from arXiv, and its PDF                              |
+| A PDF open in a tab                                                     | The PDF, with details found from its address or its text, as for Add files  |
+| Any other page                                                          | A **Web page** item with the title, site, author and date the page gives    |
+
+Your browser downloads the PDF, signed in as you, so papers your university or
+library gives you access to come with their PDF. When the site sends a sign-in page
+instead, the item is still saved and the popup says the PDF is missing.
+
+**Choosing a collection.** **Save to** at the bottom of the popup picks the
+collection, and is remembered for next time. Changing it after the paper is saved
+moves the paper.
+
+Saving a paper that is already in your library doesn't make a second copy. The popup
+says **Already in your library**, adds the PDF if the item had none, and puts the item
+in the chosen collection.
+
 ### Editing details
 
 Click any field in the details pane to edit it. <kbd>Enter</kbd> saves a one-line
@@ -328,6 +371,14 @@ Open with the gear button or <kbd>Ctrl</kbd>+<kbd>,</kbd>.
 
 **Import from Zotero**: see [above](#importing-from-zotero).
 
+**Browser**: for the [browser extension](#saving-from-your-browser).
+
+| Setting                                            | What it does                                                                                                              |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| **Let the browser extension save to this library** | Turns the connection on or off. It only accepts the extension, from this computer.                                        |
+| **Disconnect browsers**                            | Forgets every browser you allowed; each has to connect again.                                                             |
+| **Get the extension folder**                       | Copies the extension to the app's data folder and opens that folder, ready for **Load unpacked**. The path can be copied. |
+
 **General**
 
 | Setting                | What it does                                                                             |
@@ -383,6 +434,7 @@ PDFs you have opened:
 | Windows | `%APPDATA%\Reference Manager`                     |
 
 Once the status bar says **Synced**, everything in it is also in your cloud folder.
+The copy of the browser extension that Chrome loads is in `browser-extension/` there.
 
 **Your cloud sign-in** is kept by rclone in its own configuration file on this
 computer (`~/.config/rclone/rclone.conf` on Linux and macOS). The app only ever
@@ -413,6 +465,16 @@ built-in Google access is shared by everyone who uses rclone. Create your own
 (free) Google client ID with [rclone's guide](https://rclone.org/drive/#making-your-own-client-id)
 and add it to the account with `rclone config`.
 
+**The extension says "Reference Manager isn't running".** Open the app. If it is
+open, look at Settings → Browser, which says whether the app is ready for the
+extension. "Port 23120 is already in use" means another program, often a second copy
+of the app, holds the connection; close it and restart the app.
+
+**The paper is saved but the PDF is not attached.** The site sent a web page instead
+of the PDF, usually because you are not signed in or have no access. Sign in, then
+click the extension again: it adds the PDF to the item it saved. Or download the PDF
+and drop it onto the item's row.
+
 **The details found online are wrong or missing.** Edit the fields by hand, or put
 the correct DOI in and click **Update metadata**.
 
@@ -423,7 +485,9 @@ the correct DOI in and click **Update metadata**.
 This is version 0.1. Not there yet:
 
 - Citing: BibTeX and RIS export, citation styles, and Word or LibreOffice plugins.
-- A browser button for saving papers from publisher pages.
+- The browser extension is not in the Chrome Web Store (it is loaded with **Load
+  unpacked**), and there is no Firefox version yet. Web pages are saved as links,
+  without a copy of the page.
 - Searching inside the text of PDFs.
 - Drawing new ink annotations (ink drawings imported from Zotero are shown).
 - Zotero group libraries, and Zotero notes that are not attached to an item, are not

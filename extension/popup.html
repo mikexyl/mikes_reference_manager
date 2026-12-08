@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Reference Manager</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header>
+      <img src="icons/32.png" width="20" height="20" alt="" />
+      <span>Reference Manager</span>
+    </header>
+
+    <main>
+      <section data-view="loading">
+        <p class="line"><span class="spinner"></span> Connecting to Reference Manager…</p>
+      </section>
+
+      <section data-view="offline" hidden>
+        <h1>Reference Manager isn’t running</h1>
+        <p class="soft">Open the app on this computer, then try again.</p>
+        <p class="soft small">If it is open, check Settings → Browser in the app.</p>
+        <button class="primary" data-action="retry">Try again</button>
+      </section>
+
+      <section data-view="connect" hidden>
+        <h1>Connect this browser</h1>
+        <p class="soft">Reference Manager will ask you to allow this browser to save papers to your library.</p>
+        <button class="primary" data-action="connect">Connect</button>
+        <p class="line soft" data-waiting hidden><span class="spinner"></span> Switch to Reference Manager and click Allow.</p>
+        <p class="error" data-connect-error hidden></p>
+      </section>
+
+      <section data-view="save" hidden>
+        <div data-saving class="line"><span class="spinner"></span> <span data-saving-text>Saving…</span></div>
+
+        <div data-saved hidden>
+          <p class="status"><span class="tick">✓</span> <span data-status></span></p>
+          <p class="title" data-title></p>
+          <p class="soft small" data-byline></p>
+          <p class="pdf small" data-pdf></p>
+        </div>
+
+        <div data-failed hidden>
+          <p class="status error-title">Couldn’t save this page</p>
+          <p class="soft small" data-error></p>
+          <button data-action="retry">Try again</button>
+        </div>
+      </section>
+    </main>
+
+    <footer data-footer hidden>
+      <label for="collection">Save to</label>
+      <select id="collection"></select>
+    </footer>
+
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

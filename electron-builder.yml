@@ -19,6 +19,10 @@ extraResources:
   - from: resources/rclone/${os}-${arch}
     to: rclone
     filter: ['**/*']
+  # The browser extension; Settings → Browser copies it to the data folder for "Load unpacked".
+  - from: extension
+    to: browser-extension
+    filter: ['**/*']
 linux:
   target: [AppImage]
   category: Office

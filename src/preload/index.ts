@@ -50,6 +50,10 @@ const INVOKE_METHODS = [
   'detectZotero',
   'pickFolder',
   'importZotero',
+  'connectorStatus',
+  'setConnectorEnabled',
+  'disconnectBrowsers',
+  'showExtensionFolder',
   'openExternal'
 ] as const
 
@@ -59,6 +63,7 @@ api.onDelta = (cb) => on(EVENT_CHANNELS.delta, cb)
 api.onSyncStatus = (cb) => on(EVENT_CHANNELS.syncStatus, cb)
 api.onAuthLine = (cb) => on(EVENT_CHANNELS.authLine, cb)
 api.onImportProgress = (cb) => on(EVENT_CHANNELS.importProgress, cb)
+api.onConnectorStatus = (cb) => on(EVENT_CHANNELS.connectorStatus, cb)
 
 contextBridge.exposeInMainWorld('api', api)
 

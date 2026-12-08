@@ -192,6 +192,21 @@ export interface Settings {
   autoSyncMinutes: number
   deviceId: string
   deviceName: string
+  /** Let the browser extension save papers into this library. */
+  connectorEnabled: boolean
+  /** Secret a connected browser extension sends with each request. Empty = no browser connected. */
+  connectorToken: string
+}
+
+/** The local server the browser extension talks to. */
+export interface ConnectorStatus {
+  enabled: boolean
+  listening: boolean
+  /** http://127.0.0.1:<port> */
+  port: number
+  /** A browser extension has been allowed to save to this library. */
+  paired: boolean
+  error?: string
 }
 
 export type SyncState = 'disabled' | 'idle' | 'syncing' | 'error' | 'reconnect'

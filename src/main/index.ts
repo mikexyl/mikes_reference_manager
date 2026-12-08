@@ -1,9 +1,10 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from 'electron'
-import { existsSync } from 'node:fs'
+import { cpSync, existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { EVENT_CHANNELS, type Api } from '@shared/api'
 import type { LibraryRecord } from '@shared/types'
 import { connectAccount, reconnectAccount } from './accounts'
+import { CONNECTOR_PORT, ConnectorServer } from './connector'
 import { Library } from './library'
 import { joinRemote, Rclone, resolveRcloneBinary } from './rclone'
 import { libraryRoot, SettingsStore } from './settings'
@@ -49,6 +50,59 @@ async function main(): Promise<void> {
   let win: BrowserWindow | null = null
   const send = (channel: string, payload: unknown) => win?.webContents.send(channel, payload)
 
+  // The browser extension saves papers through a small server on 127.0.0.1.
+  // RM_CONNECTOR_PORT moves it, e.g. for a second library or the tests.
+  const connector = new ConnectorServer({
+    port: Number(process.env.RM_CONNECTOR_PORT) || CONNECTOR_PORT,
+    version: app.getVersion(),
+    library,
+    getToken: () => settings.get().connectorToken,
+    setToken: (connectorToken) => void settings.update({ connectorToken }),
+    approvePairing: async (origin) => {
+      if (win?.isMinimized()) win.restore()
+      win?.show()
+      win?.focus()
+      const options: Electron.MessageBoxOptions = {
+        type: 'question',
+        buttons: ['Allow', "Don't allow"],
+        defaultId: 0,
+        cancelId: 1,
+        noLink: true,
+        title: 'Connect browser extension',
+        message: 'Let your browser save papers to this library?',
+        detail: `The Reference Manager browser extension (${origin}) is asking to connect. Allow it only if you just clicked Connect in the extension.`
+      }
+      const r = win ? await dialog.showMessageBox(win, options) : await dialog.showMessageBox(options)
+      return r.response === 0
+    }
+  })
+  connector.on('status', (s) => send(EVENT_CHANNELS.connectorStatus, s))
+
+  // Chrome loads an unpacked extension from a folder and keeps reading it there, so
+  // it gets a copy in the data folder: the AppImage's own files move on every start.
+  // Unpackaged, the main process runs from out/main/, two levels below the repository.
+  const bundledExtension = app.isPackaged ? join(process.resourcesPath, 'browser-extension') : join(__dirname, '../../extension')
+  const extensionCopy = join(dataDir, 'browser-extension')
+  const copyExtension = () => {
+    rmSync(extensionCopy, { recursive: true, force: true })
+    cpSync(bundledExtension, extensionCopy, { recursive: true })
+  }
+  const manifestVersion = (dir: string) => {
+    try {
+      return JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')).version as string
+    } catch {
+      return undefined
+    }
+  }
+  // Keep a copy made earlier up to date, so the browser picks up a new version when it reloads it.
+  if (existsSync(extensionCopy) && existsSync(bundledExtension) && manifestVersion(extensionCopy) !== manifestVersion(bundledExtension)) {
+    try {
+      copyExtension()
+    } catch {
+      /* not worth failing start-up over */
+    }
+  }
+
   // Batch record changes into one message per tick.
   let pending = new Map<string, LibraryRecord>()
   let flushTimer: NodeJS.Timeout | undefined
@@ -68,7 +122,7 @@ async function main(): Promise<void> {
     if (line.trim()) send(EVENT_CHANNELS.authLine, line)
   }
 
-  type Handlers = Omit<Api, 'onDelta' | 'onSyncStatus' | 'onAuthLine' | 'onImportProgress' | 'pathForFile'>
+  type Handlers = Omit<Api, 'onDelta' | 'onSyncStatus' | 'onAuthLine' | 'onImportProgress' | 'onConnectorStatus' | 'pathForFile'>
   const handlers: Handlers = {
     getSnapshot: async () => store.snapshot(),
     addIdentifier: (input, collectionId) => library.addByIdentifier(input, collectionId),
@@ -144,6 +198,22 @@ async function main(): Promise<void> {
       return r.canceled ? undefined : r.filePaths[0]
     },
     importZotero: (opts) => library.importZotero(opts, (p) => send(EVENT_CHANNELS.importProgress, p)),
+    connectorStatus: async () => connector.status,
+    setConnectorEnabled: async (enabled) => {
+      settings.update({ connectorEnabled: enabled })
+      await (enabled ? connector.start() : connector.stop())
+      return connector.status
+    },
+    disconnectBrowsers: async () => {
+      connector.disconnect()
+      return connector.status
+    },
+    showExtensionFolder: async () => {
+      if (!existsSync(bundledExtension)) throw new Error(`The extension is missing from this copy of the app (${bundledExtension}).`)
+      copyExtension()
+      void shell.openPath(extensionCopy)
+      return extensionCopy
+    },
     openExternal: async (url) => {
       if (/^https?:\/\//i.test(url)) await shell.openExternal(url)
     }
@@ -213,11 +283,13 @@ async function main(): Promise<void> {
     if (!isMac) app.quit()
   })
   app.on('before-quit', () => {
+    void connector.stop()
     sync.stop()
     rclone.killAll()
     state.flush()
   })
 
+  if (settings.get().connectorEnabled) void connector.start()
   sync.startAuto(settings.get().autoSyncMinutes)
   if (libraryRoot(settings.get())) setTimeout(() => void sync.sync(), 1500)
 }
