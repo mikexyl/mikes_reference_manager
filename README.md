@@ -54,32 +54,64 @@ inside, so there is nothing else to install.
 
 ## Install
 
-There are no downloadable releases yet, so you build the app once from source.
-Building needs [Node.js](https://nodejs.org) 22 or newer; the finished app does not.
+Download the file for your computer from the
+[latest release](https://github.com/mikexyl/mikes_reference_manager/releases/latest).
+Each one carries everything it needs, rclone included.
+
+| Computer                             | File                                         |
+| ------------------------------------ | -------------------------------------------- |
+| Mac with Apple silicon (M1 or later) | `ReferenceManager-<version>-arm64.dmg`       |
+| Mac with an Intel processor          | `ReferenceManager-<version>-x64.dmg`         |
+| Linux, 64-bit                        | `ReferenceManager-<version>-x86_64.AppImage` |
+
+Not sure which Mac you have? Apple menu → **About This Mac**: "Chip: Apple M…"
+means Apple silicon, "Processor: … Intel …" means Intel.
+
+### macOS
+
+1. Open the `.dmg` and drag **Reference Manager** into **Applications**.
+2. Open it from Applications. The app is not notarized by Apple (that needs a paid
+   Apple developer account), so the first time macOS refuses and says it could not
+   verify the app. Click **Done**.
+3. Open **System Settings → Privacy & Security**, scroll down to the message about
+   Reference Manager and click **Open Anyway**, then confirm.
+
+From then on it opens normally. On macOS 14 and older you can instead Control-click
+the app in Applications, choose **Open**, and click **Open** again.
+
+If macOS says the app "is damaged", or later complains about `rclone`, clear the
+download flag in Terminal and open it again:
+
+```bash
+xattr -dr com.apple.quarantine "/Applications/Reference Manager.app"
+```
 
 ### Linux (AppImage)
+
+The AppImage is a single file that runs on any 64-bit Linux desktop without
+installing anything. Put it wherever you like (for example `~/Applications/`), make
+it executable and start it:
+
+```bash
+chmod +x ReferenceManager-*.AppImage
+./ReferenceManager-*.AppImage
+```
+
+If it does not start, see [Troubleshooting](#troubleshooting).
+
+### Build from source
+
+Building needs [Node.js](https://nodejs.org) 22 or newer; the finished app does not.
 
 ```bash
 git clone https://github.com/mikexyl/mikes_reference_manager.git
 cd mikes_reference_manager
 npm install
-npm run dist:linux
+npm run dist:linux   # Linux: dist/ReferenceManager-<version>-x86_64.AppImage
+npm run dist:mac     # on a Mac: dist/ReferenceManager-<version>-{arm64,x64}.dmg
 ```
 
-This produces `dist/ReferenceManager-0.1.0-x86_64.AppImage`, a single file that
-runs on any 64-bit Linux desktop without installing anything. Copy it wherever you
-like (for example `~/Applications/`) and start it:
-
-```bash
-./dist/ReferenceManager-0.1.0-x86_64.AppImage
-```
-
-If it does not start, see [Troubleshooting](#troubleshooting).
-
-### macOS and Windows
-
-Run `npm run dist` on the system you want the app for. It produces a `.dmg` on
-macOS and an installer on Windows. These builds have not been tested yet.
+Windows (`npm run dist`, an installer) has not been tested yet.
 
 ### Run without packaging
 
