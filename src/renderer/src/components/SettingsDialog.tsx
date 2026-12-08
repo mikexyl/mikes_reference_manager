@@ -94,6 +94,8 @@ function CloudTab({ settings, setSettings }: { settings: Settings; setSettings: 
     }
   }
 
+  const clash = remotes.find((r) => r.name === newName.trim())
+  const sameType = clash?.type === newType
   const authUrl = authLines.map((l) => l.match(/https?:\/\/(?:127\.0\.0\.1|localhost):\d+\/auth\S*/)?.[0]).find(Boolean)
   const currentRoot = settings.remoteName ? `${settings.remoteName}:${settings.remotePath}` : settings.remotePath
   const changed = remoteName !== settings.remoteName || remotePath !== settings.remotePath
@@ -210,12 +212,23 @@ function CloudTab({ settings, setSettings }: { settings: Settings; setSettings: 
               <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Name" />
               <button
                 className="btn primary"
-                disabled={!!authBusy || !newName.trim()}
-                onClick={() => void auth(`Connect ${PROVIDER_LABELS[newType]}`, () => window.api.connectRemote(newType, newName.trim()))}
+                disabled={!!authBusy || !newName.trim() || (!!clash && !sameType)}
+                onClick={() =>
+                  void (sameType
+                    ? auth(`Reconnect ${clash.name}`, () => window.api.reconnectRemote(clash.name))
+                    : auth(`Connect ${PROVIDER_LABELS[newType]}`, () => window.api.connectRemote(newType, newName.trim())))
+                }
               >
-                Connect account
+                {sameType ? 'Reconnect' : 'Connect account'}
               </button>
             </div>
+            {clash && (
+              <p className="muted small">
+                {sameType
+                  ? `You already have an account called "${clash.name}"; this signs in to it again. To add a second ${PROVIDER_LABELS[newType]} account, choose another name.`
+                  : `"${clash.name}" is already the name of another account. Choose another name.`}
+              </p>
+            )}
 
             {authBusy && (
               <div className="auth-box">

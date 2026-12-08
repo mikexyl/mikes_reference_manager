@@ -1,4 +1,4 @@
-import type { ProviderType } from '@shared/types'
+import { PROVIDER_LABELS, type ProviderType } from '@shared/types'
 import { parseAuthorizeOutput, type Rclone } from './rclone'
 
 // Connecting cloud accounts through rclone's own OAuth flow: rclone opens the
@@ -31,8 +31,13 @@ export async function connectAccount(
   signal?: AbortSignal
 ): Promise<void> {
   if (!/^[A-Za-z0-9_][A-Za-z0-9_ .-]*$/.test(name)) throw new Error('Use letters, digits, spaces, "-", "_" or "." in the name.')
-  const existing = await rclone.listRemotes()
-  if (existing.some((r) => r.name === name)) throw new Error(`A remote called "${name}" already exists.`)
+  const existing = (await rclone.listRemotes()).find((r) => r.name === name)
+  if (existing) {
+    // Same name and provider: the user means that account, so sign in to it again.
+    if (existing.type === type) return reconnectAccount(rclone, name, onLine, signal)
+    const kind = PROVIDER_LABELS[existing.type as ProviderType] ?? existing.type
+    throw new Error(`You already have an account called "${name}" (${kind}). Choose another name.`)
+  }
   const token = await rclone.authorize(type, onLine, signal)
   const params: Record<string, string> = { token }
   if (type === 'drive') params.scope = 'drive'
