@@ -14,6 +14,8 @@ for your papers.
 - **Read and annotate in the app.** Highlights, underlines, sticky notes and
   comments, with a side panel listing every annotation.
 - **Organize.** Nested collections, tags, notes, search and a trash.
+- **Cite in your papers.** Copy or export BibTeX that compiles as it is, or formatted
+  references in IEEE, APA and other styles, with details taken from Crossref.
 - **Use it on every computer.** All your computers share one library through your
   cloud folder. The app works offline and catches up when it is back online.
 - **Bring your Zotero library.** Items, collections, tags, notes, PDFs and PDF
