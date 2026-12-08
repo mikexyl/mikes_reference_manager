@@ -19,6 +19,9 @@ const base = mkdtempSync(join(process.env.RM_TEST_TMP || tmpdir(), 'rm-e2e-'))
 const cloud = join(base, 'cloud')
 mkdirSync(cloud)
 const samplePdf = process.argv[2]
+// RM_E2E_SLOW multiplies every wait, for slow machines (on CI, the Intel app runs under Rosetta).
+const slow = Number(process.env.RM_E2E_SLOW) || 1
+const T = (ms) => ms * slow
 
 async function launch(name) {
   // RM_APP_EXECUTABLE tests a packaged build, e.g. dist/linux-unpacked/reference-manager.
@@ -26,9 +29,11 @@ async function launch(name) {
   const app = await electron.launch({
     executablePath: packaged || join(root, 'node_modules/.bin/electron'),
     args: packaged ? [] : [join(root, 'out/main/index.js')],
-    env: { ...process.env, RM_DATA_DIR: join(base, name), ELECTRON_ENABLE_LOGGING: '0' }
+    env: { ...process.env, RM_DATA_DIR: join(base, name), ELECTRON_ENABLE_LOGGING: '0' },
+    timeout: T(30000)
   })
-  const page = await app.firstWindow()
+  const page = await app.firstWindow({ timeout: T(30000) })
+  page.setDefaultTimeout(T(30000))
   page.on('pageerror', (e) => console.error(`[${name}] page error:`, e.message))
   page.on('console', (m) => m.type() === 'error' && console.error(`[${name}] console:`, m.text()))
   await page.waitForSelector('.app')
@@ -53,9 +58,9 @@ step('library location set to a local folder')
 // Add by arXiv id through the toolbar box (metadata + open-access PDF).
 await page.fill('.add-box input', '1706.03762')
 await page.press('.add-box input', 'Enter')
-await page.waitForSelector('.tr', { timeout: 60000 })
+await page.waitForSelector('.tr', { timeout: T(60000) })
 // The row appears once the metadata is saved; the box clears when the PDF download has finished too.
-await page.waitForFunction(() => document.querySelector('.add-box input').value === '', null, { timeout: 120000 })
+await page.waitForFunction(() => document.querySelector('.add-box input').value === '', null, { timeout: T(120000) })
 step('added arXiv:1706.03762 from the add box')
 
 // Add by DOI through the API.
@@ -90,8 +95,8 @@ await page.waitForSelector('.detail .title-edit')
 await page.screenshot({ path: join(shots, '02-library.png') })
 step('item selected; details pane shown')
 await page.dblclick(`.tr:has-text("Attention Is All You Need")`)
-await page.waitForSelector('.reader-host:visible .textLayer span', { timeout: 30000 })
-await page.waitForTimeout(800)
+await page.waitForSelector('.reader-host:visible .textLayer span', { timeout: T(30000) })
+await page.waitForTimeout(T(800))
 step('PDF opened in the reader with a text layer')
 // The text layer must sit exactly on the rendered page, or highlights drift from the text.
 const layers = await page.evaluate(() => {
@@ -120,10 +125,10 @@ await page.mouse.move(box.x + 2, box.y + box.height / 2)
 await page.mouse.down()
 await page.mouse.move(box.x + box.width - 2, box.y + box.height / 2, { steps: 8 })
 await page.mouse.up()
-await page.waitForSelector('.sel-popup', { timeout: 5000 })
+await page.waitForSelector('.sel-popup', { timeout: T(5000) })
 await page.click('.sel-popup .swatch >> nth=0')
 await page.waitForSelector('.ann-card')
-await page.waitForTimeout(900) // debounced save
+await page.waitForTimeout(T(900)) // debounced save
 await page.screenshot({ path: join(shots, '03-reader.png') })
 const after = await api(page, 'getSnapshot')
 const anns = after.items.find((i) => i.id === attention.id).attachments[0].annotations
@@ -144,7 +149,7 @@ step(`synced: ${metaFiles.length} records and ${cloudFiles.length} files in the 
 await page.click('button[title^="Settings"]')
 await page.click('.settings-tab:has-text("Cloud storage")')
 await page.waitForSelector('.cloud-tab section')
-await page.waitForTimeout(1500)
+await page.waitForTimeout(T(1500))
 await page.screenshot({ path: join(shots, '04-settings.png') })
 await page.keyboard.press('Escape')
 await app.close()
@@ -160,7 +165,7 @@ assert.equal(attB.attachments[0].annotations.length, 1, 'annotation synced')
 const pdf = await api(b.page, 'readPdf', attB.id, attB.attachments[0].id)
 assert.ok(pdf.data.length > 100000, 'PDF downloaded on demand')
 step(`computer B sees ${snapB.items.length} items, the collection and the highlight, and downloads the PDF`)
-await b.page.waitForTimeout(500)
+await b.page.waitForTimeout(T(500))
 await b.page.screenshot({ path: join(shots, '05-computer-b.png') })
 await b.app.close()
 

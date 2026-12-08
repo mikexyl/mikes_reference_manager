@@ -126,6 +126,7 @@ background scripts rather than a service worker, so it needs a small manifest ch
 
 ```bash
 npm run dist:linux     # dist/ReferenceManager-<version>-x86_64.AppImage
+npm run dist:mac       # on a Mac: dist/ReferenceManager-<version>-{arm64,x64}.dmg
 npm run dist           # installers for the OS you are on
 ```
 
@@ -141,6 +142,30 @@ FORCE=1 npm run fetch-rclone
 
 The AppImage needs FUSE 2 (`libfuse2`). Build the macOS and Windows installers on
 those systems.
+
+There is no Apple Developer ID, so the Mac app is signed ad hoc (`identity: '-'` in
+`electron-builder.yml`): Apple silicon refuses to run unsigned code at all, and an ad
+hoc signature is enough for that. It is not notarized, so Gatekeeper asks once on
+first open (the README explains Open Anyway). With a Developer ID, set `identity`,
+turn `hardenedRuntime` back on and add notarization.
+
+### Releases
+
+`.github/workflows/release.yml` builds on GitHub Actions: both Mac DMGs on a macOS
+runner (Apple silicon; the Intel app is built there too), and the AppImage on Ubuntu.
+On the Mac runner it checks the signatures and runs the end-to-end test against the
+packaged app, the Intel one under Rosetta. On Ubuntu it runs the typecheck and the
+unit tests with the latest rclone.
+
+To make a release, bump `version` in `package.json`, commit, and push a matching tag:
+
+```bash
+git tag v0.2.0 && git push origin v0.2.0
+```
+
+The workflow then creates a draft release with the three files attached; check it and
+press **Publish release**. **Run workflow** on the Actions tab builds the same files
+without a release, as workflow artifacts.
 
 ## Tests
 
