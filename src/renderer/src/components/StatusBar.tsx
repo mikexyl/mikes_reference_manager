@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import type { SyncStatus } from '@shared/types'
 import { formatBytes, Icon } from '../ui'
 
@@ -21,6 +22,9 @@ export function StatusBar({
   total: number
   onOpenSettings: () => void
 }) {
+  // Long citation exports (records coming from Crossref) show their progress here.
+  const [cite, setCite] = useState<{ done: number; total: number }>()
+  useEffect(() => window.api.onCitationProgress((c) => setCite(c.done < c.total && c.total > 10 ? c : undefined)), [])
   const p = status?.progress
   const pending = (status?.pendingFiles ?? 0) + (status?.pendingRecords ?? 0)
   let text = ''
@@ -52,6 +56,17 @@ export function StatusBar({
     <footer className="statusbar">
       <span>{count === total ? `${total} items` : `${count} of ${total} items`}</span>
       <span className="spacer" />
+      {cite && (
+        <span className="sync-status">
+          <Icon name="sync" size={13} className="spin" />
+          <span>
+            Preparing citations: {cite.done} / {cite.total}
+          </span>
+          <span className="progress">
+            <span style={{ width: `${(100 * cite.done) / cite.total}%` }} />
+          </span>
+        </span>
+      )}
       <button
         className={`sync-status ${cls}`}
         onClick={status?.state === 'disabled' || status?.state === 'reconnect' ? onOpenSettings : () => void window.api.syncNow()}

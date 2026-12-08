@@ -1,0 +1,57 @@
+{
+ "type": "journal-article",
+ "title": [
+  "ORB-SLAM3: An Accurate Open-Source Library for Visual, Visual–Inertial, and Multimap SLAM"
+ ],
+ "subtitle": [],
+ "container-title": [
+  "IEEE Transactions on Robotics"
+ ],
+ "short-container-title": [
+  "IEEE Trans. Robot."
+ ],
+ "publisher": "Institute of Electrical and Electronics Engineers (IEEE)",
+ "volume": "37",
+ "issue": "6",
+ "page": "1874-1890",
+ "issued": {
+  "date-parts": [
+   [
+    2021,
+    12
+   ]
+  ]
+ },
+ "published-print": {
+  "date-parts": [
+   [
+    2021,
+    12
+   ]
+  ]
+ },
+ "author": [
+  {
+   "given": "Carlos",
+   "family": "Campos"
+  },
+  {
+   "given": "Richard",
+   "family": "Elvira"
+  },
+  {
+   "given": "Juan J. Gomez",
+   "family": "Rodriguez"
+  },
+  {
+   "given": "Jose M.",
+   "family": "M. Montiel"
+  },
+  {
+   "given": "Juan",
+   "family": "D. Tardos"
+  }
+ ],
+ "DOI": "10.1109/tro.2021.3075644",
+ "URL": "https://doi.org/10.1109/tro.2021.3075644"
+}

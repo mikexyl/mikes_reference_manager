@@ -1,6 +1,7 @@
 import type {
   AddResult,
   Annotation,
+  CitationExportResult,
   Collection,
   ConnectorStatus,
   ImportProgress,
@@ -27,6 +28,10 @@ export interface Api {
   addIdentifier(input: string, collectionId?: string): Promise<AddResult>
   addFiles(paths: string[], collectionId?: string): Promise<AddResult[]>
   pickFiles(): Promise<string[]>
+  /** Copies the items' BibTeX, or formatted references in the chosen style, to the clipboard. */
+  copyCitations(itemIds: string[], format: 'bibtex' | 'reference'): Promise<CitationExportResult>
+  /** Asks where to save, then writes the items' BibTeX there. `fileName` is the suggested name, without .bib. */
+  exportBibtex(itemIds: string[], fileName: string): Promise<CitationExportResult>
   /** Real path of a file dropped onto the window. */
   pathForFile(file: File): string
   updateItem(id: string, patch: Partial<Item>): Promise<Item>
@@ -82,6 +87,8 @@ export interface Api {
   /** Copies the extension to a folder that stays put, opens it, and returns its path. */
   showExtensionFolder(): Promise<string>
   onConnectorStatus(cb: (s: ConnectorStatus) => void): () => void
+  /** Progress while citations are prepared (records fetched from Crossref). */
+  onCitationProgress(cb: (p: { done: number; total: number }) => void): () => void
   /** The app menu's Settings… item (macOS). */
   onOpenSettings(cb: () => void): () => void
 
@@ -95,5 +102,6 @@ export const EVENT_CHANNELS = {
   authLine: 'event:authLine',
   importProgress: 'event:importProgress',
   connectorStatus: 'event:connectorStatus',
-  openSettings: 'event:openSettings'
+  openSettings: 'event:openSettings',
+  citationProgress: 'event:citationProgress'
 } as const

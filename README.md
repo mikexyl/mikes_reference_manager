@@ -42,6 +42,7 @@ inside, so there is nothing else to install.
   - [Reading and annotating](#reading-and-annotating)
   - [Syncing between computers](#syncing-between-computers)
   - [Importing from Zotero](#importing-from-zotero)
+  - [Citing in your papers](#citing-in-your-papers)
   - [Settings](#settings)
 - [Keyboard shortcuts](#keyboard-shortcuts)
 - [Where your data lives](#where-your-data-lives)
@@ -389,6 +390,69 @@ Things to know:
 - Attachments that Zotero never downloaded to this computer are skipped; the summary
   at the end says how many.
 
+### Citing in your papers
+
+Select one or more items and right-click:
+
+- **Copy BibTeX** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd>): BibTeX entries to
+  paste into your `.bib` file.
+- **Copy reference**: formatted references to paste into Word, Google Docs or an
+  email, in the style chosen in [Settings → General](#settings): IEEE (the default),
+  APA, Chicago, Harvard, MLA, Vancouver, Nature or ACM.
+- **Export BibTeX…**: saves the selected items as a `.bib` file.
+
+To export a whole collection, subcollections included, right-click it in the sidebar
+and choose **Export to BibTeX…**. Right-click **My Library** to export everything.
+
+**Where the details come from.** What a library holds about a paper is often
+incomplete: it depends on where the paper was saved from (a web page, an arXiv
+listing, an old Zotero import). So for citing, the app asks
+[Crossref](https://www.crossref.org), where publishers register their papers, for
+each paper's record. That way the entry has the venue, volume, pages and year as
+published. How it works:
+
+- Papers without a DOI are looked up by their exact title, first author and year.
+  When nothing matches exactly, the library's details are used.
+- arXiv preprints are cited as preprints (`arXiv preprint arXiv:1706.03762`), unless
+  the library has the published version's DOI.
+- Only the DOI, or the title and first author, are sent to Crossref.
+- Answers are remembered for a month, so exporting again is quick and works offline.
+
+**The BibTeX is ready to compile** with BibTeX or biber, and with IEEEtran, natbib or
+biblatex styles. The app:
+
+- writes accented letters as LaTeX commands;
+- braces acronyms and names (`{SLAM}`, `{ORB-SLAM3}`), so styles that lowercase
+  titles keep them;
+- writes page ranges with `--` and months as `jan`…`dec`;
+- cites a chapter in conference proceedings by its proceedings title, not the book
+  series.
+
+```bibtex
+@article{camposORBSLAM3AccurateOpenSource2021,
+  author  = {Campos, Carlos and Elvira, Richard and Rodr{\'i}guez, Juan J. G{\'o}mez and Montiel, Jos{\'e} M. M. and Tard{\'o}s, Juan D.},
+  title   = {{ORB-SLAM3}: An Accurate Open-Source Library for Visual, Visual--Inertial, and Multimap {SLAM}},
+  journal = {IEEE Transactions on Robotics},
+  volume  = {37},
+  number  = {6},
+  pages   = {1874--1890},
+  year    = {2021},
+  month   = dec,
+  doi     = {10.1109/TRO.2021.3075644},
+}
+```
+
+**Citation keys stay the same.** An item keeps its citation key, the one shown in the
+details pane. Keys imported from Zotero (Better BibTeX) are kept too, so the
+`\cite{…}` commands in your existing papers still work. An item without a key gets
+one when it is first cited, in Better BibTeX's usual form (author, three title words,
+year). The key is saved with the item, so it never changes afterwards. If two items
+share a key, the app tells you, so you can change one of them.
+
+To export exactly what your library has, without going online, turn off **Cite from
+Crossref** in Settings → General. **Copy reference** always uses Crossref's
+formatter, so it leaves out items without a DOI that cannot be found by title.
+
 ### Settings
 
 Open with the gear button or <kbd>Ctrl</kbd>+<kbd>,</kbd>.
@@ -419,6 +483,8 @@ Open with the gear button or <kbd>Ctrl</kbd>+<kbd>,</kbd>.
 | **Sync every**         | 1, 5 or 15 minutes, every hour, or only after changes and when you click the status bar. |
 | **rclone program**     | Leave empty to use the copy inside the app (or `rclone` on your `PATH`).                 |
 | **rclone config file** | Leave empty for rclone's usual file (`~/.config/rclone/rclone.conf`).                    |
+| **Reference style**    | The style **Copy reference** uses. See [Citing in your papers](#citing-in-your-papers).  |
+| **Cite from Crossref** | Take citation details from Crossref (on by default) or only from your library.           |
 
 ---
 
@@ -434,6 +500,7 @@ On macOS use <kbd>Cmd</kbd> instead of <kbd>Ctrl</kbd>.
 | Library  | <kbd>Enter</kbd>                                           | Open the selected item's PDF                                                                   |
 | Library  | <kbd>Ctrl</kbd>+<kbd>A</kbd>                               | Select all items in the list                                                                   |
 | Library  | <kbd>Delete</kbd>                                          | Move selected items to the Trash (delete permanently, inside the Trash)                        |
+| Library  | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd>              | Copy BibTeX for the selected items                                                             |
 | Reader   | <kbd>Ctrl</kbd>+<kbd>F</kbd>                               | Find in the document; <kbd>Enter</kbd> / <kbd>Shift</kbd>+<kbd>Enter</kbd> for next / previous |
 | Reader   | <kbd>Ctrl</kbd>+<kbd>+</kbd> / <kbd>-</kbd> / <kbd>0</kbd> | Zoom in / out / reset                                                                          |
 | Reader   | <kbd>Delete</kbd>                                          | Delete the selected annotation                                                                 |
@@ -516,7 +583,8 @@ the correct DOI in and click **Update metadata**.
 
 This is version 0.1. Not there yet:
 
-- Citing: BibTeX and RIS export, citation styles, and Word or LibreOffice plugins.
+- Citing while you write: there are no Word or LibreOffice plugins, and no RIS
+  export. Copied references are plain text, without italics.
 - The browser extension is not in the Chrome Web Store (it is loaded with **Load
   unpacked**), and there is no Firefox version yet. Web pages are saved as links,
   without a copy of the page.

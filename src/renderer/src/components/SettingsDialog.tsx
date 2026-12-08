@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
+  CITATION_STYLES,
   PROVIDER_LABELS,
   type ConnectorStatus,
   type ImportProgress,
@@ -551,6 +552,27 @@ function GeneralTab({ settings, setSettings }: { settings: Settings; setSettings
         />
       </div>
       <p className="muted small">Changes are saved when you leave a field.</p>
+
+      <h3>Citations</h3>
+      <div className="field">
+        <label>Reference style</label>
+        <select value={settings.citationStyle} onChange={(e) => void update({ citationStyle: e.target.value })}>
+          {CITATION_STYLES.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.label}
+            </option>
+          ))}
+        </select>
+      </div>
+      <label className="check">
+        <input type="checkbox" checked={settings.citeFromCrossref} onChange={(e) => void update({ citeFromCrossref: e.target.checked })} />{' '}
+        Cite from Crossref
+      </label>
+      <p className="muted small">
+        Copy BibTeX, Copy reference and Export BibTeX take each paper's details from Crossref, the publisher's own record, rather than from
+        your library, and find papers without a DOI there by their exact title. Your citation keys are always kept. Turn this off to export
+        BibTeX exactly as your library has it, without going online. Copy reference always uses Crossref's formatter, so it needs a DOI.
+      </p>
     </div>
   )
 }

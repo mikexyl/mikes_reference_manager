@@ -9,7 +9,7 @@ import { parseDate } from '@shared/util'
 //   title -> Crossref bibliographic search, then DOI lookup
 // No personal data is sent; only the identifier or title being looked up.
 
-const USER_AGENT = 'ReferenceManager/0.1 (desktop reference manager; +https://github.com/)'
+export const USER_AGENT = 'ReferenceManager/0.1 (desktop reference manager; +https://github.com/mikexyl/mikes_reference_manager)'
 
 export type Identifier =
   { kind: 'doi'; value: string } | { kind: 'arxiv'; value: string } | { kind: 'isbn'; value: string } | { kind: 'title'; value: string }
@@ -67,7 +67,7 @@ export function findIdentifiersInText(text: string): { doi?: string; arxiv?: str
   return out
 }
 
-async function fetchWithTimeout(url: string, init: RequestInit = {}, ms = 20000): Promise<Response> {
+export async function fetchWithTimeout(url: string, init: RequestInit = {}, ms = 20000): Promise<Response> {
   const ctl = new AbortController()
   const t = setTimeout(() => ctl.abort(), ms)
   try {
@@ -80,7 +80,7 @@ async function fetchWithTimeout(url: string, init: RequestInit = {}, ms = 20000)
   }
 }
 
-const CROSSREF_TYPES: Record<string, ItemType> = {
+export const CROSSREF_TYPES: Record<string, ItemType> = {
   'journal-article': 'article-journal',
   'proceedings-article': 'paper-conference',
   'book-chapter': 'chapter',
@@ -183,7 +183,7 @@ export function normalizeCsl(csl: Record<string, unknown>): ItemData {
     'collection-title': first(csl['collection-title']),
     'event-title': first(csl['event-title']) ?? (typeof event === 'string' ? event : event?.name),
     publisher: first(csl.publisher),
-    'publisher-place': first(csl['publisher-place']),
+    'publisher-place': first(csl['publisher-place']) ?? first(csl['publisher-location']),
     issued: parts?.length ? { 'date-parts': [parts] } : undefined,
     volume: first(csl.volume),
     issue: first(csl.issue),
@@ -203,7 +203,7 @@ export function normalizeCsl(csl: Record<string, unknown>): ItemData {
   return prune(data)
 }
 
-function prune<T extends object>(o: T): T {
+export function prune<T extends object>(o: T): T {
   for (const k of Object.keys(o) as (keyof T)[]) {
     const v = o[k]
     if (v === undefined || v === '' || (Array.isArray(v) && !v.length)) delete o[k]

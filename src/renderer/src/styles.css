@@ -1069,8 +1069,12 @@ code {
   background: var(--border);
   margin: 4px 2px;
 }
-.menu-arrow {
+.menu-arrow,
+.menu-hint {
   color: var(--fg-faint);
+}
+.menu-hint {
+  font-size: 11px;
 }
 
 .modal-backdrop {

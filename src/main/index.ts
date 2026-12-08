@@ -1,9 +1,10 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from 'electron'
-import { cpSync, existsSync, readFileSync, rmSync } from 'node:fs'
+import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, Menu, shell } from 'electron'
+import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { EVENT_CHANNELS, type Api } from '@shared/api'
-import type { LibraryRecord } from '@shared/types'
+import type { CitationExportResult, Item, LibraryRecord } from '@shared/types'
 import { connectAccount, reconnectAccount } from './accounts'
+import { Citations } from './citations'
 import { CONNECTOR_PORT, ConnectorServer } from './connector'
 import { Library } from './library'
 import { joinRemote, Rclone, resolveRcloneBinary } from './rclone'
@@ -46,6 +47,26 @@ async function main(): Promise<void> {
     () => settings.get().remoteName || 'the cloud folder'
   )
   const library = new Library(store, state, sync)
+  const citations = new Citations(join(dataDir, 'cache', 'citations.json'))
+  citations.onProgress = (done, total) => send(EVENT_CHANNELS.citationProgress, { done, total })
+  const bibtexFor = (ids: string[]) =>
+    citations.bibtex(
+      ids.map((id) => store.getItem(id)).filter((i): i is Item => !!i),
+      {
+        useCrossref: settings.get().citeFromCrossref,
+        takenKeys: new Set(store.items().flatMap((i) => (i.data['citation-key'] ? [i.data['citation-key']] : []))),
+        // Keys are kept once given, so a paper that cites one never breaks.
+        saveKey: (item, key) => {
+          const current = store.getItem(item.id)
+          if (current) library.updateItem(item.id, { data: { ...current.data, 'citation-key': key } })
+        }
+      }
+    )
+  const bibtexResult = ({ text: _t, ...r }: Awaited<ReturnType<typeof bibtexFor>>, path?: string): CitationExportResult => ({
+    ...r,
+    skipped: [],
+    path
+  })
 
   let win: BrowserWindow | null = null
   const send = (channel: string, payload: unknown) => win?.webContents.send(channel, payload)
@@ -124,7 +145,14 @@ async function main(): Promise<void> {
 
   type Handlers = Omit<
     Api,
-    'onDelta' | 'onSyncStatus' | 'onAuthLine' | 'onImportProgress' | 'onConnectorStatus' | 'onOpenSettings' | 'pathForFile'
+    | 'onDelta'
+    | 'onSyncStatus'
+    | 'onAuthLine'
+    | 'onImportProgress'
+    | 'onConnectorStatus'
+    | 'onOpenSettings'
+    | 'onCitationProgress'
+    | 'pathForFile'
   >
   const handlers: Handlers = {
     getSnapshot: async () => store.snapshot(),
@@ -139,6 +167,30 @@ async function main(): Promise<void> {
         ]
       })
       return r.canceled ? [] : r.filePaths
+    },
+    copyCitations: async (ids, format) => {
+      if (format === 'reference') {
+        const items = ids.map((id) => store.getItem(id)).filter((i): i is Item => !!i)
+        const r = await citations.references(items, settings.get().citationStyle)
+        // Rich text keeps the style's italics when pasted into Word; plain text for everything else.
+        if (r.count) await clipboard.write([new ClipboardItem({ 'text/plain': r.text, 'text/html': r.html })])
+        return { count: r.count, fromCrossref: r.count, foundByTitle: 0, skipped: r.skipped, offline: [], keysAdded: 0, duplicateKeys: [] }
+      }
+      const r = await bibtexFor(ids)
+      await clipboard.writeText(r.text)
+      return bibtexResult(r)
+    },
+    exportBibtex: async (ids, fileName) => {
+      const safe = fileName.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'references'
+      const pick = await dialog.showSaveDialog(win!, {
+        defaultPath: join(app.getPath('documents'), `${safe}.bib`),
+        filters: [{ name: 'BibTeX', extensions: ['bib'] }]
+      })
+      if (pick.canceled || !pick.filePath)
+        return { count: 0, fromCrossref: 0, foundByTitle: 0, skipped: [], offline: [], keysAdded: 0, duplicateKeys: [] }
+      const r = await bibtexFor(ids)
+      writeFileSync(pick.filePath, r.text)
+      return bibtexResult(r, pick.filePath)
     },
     updateItem: async (id, patch) => library.updateItem(id, patch),
     refreshMetadata: (id) => library.refreshMetadata(id),

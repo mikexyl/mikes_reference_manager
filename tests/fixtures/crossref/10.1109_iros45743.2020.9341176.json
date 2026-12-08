@@ -1,0 +1,81 @@
+{
+ "type": "proceedings-article",
+ "title": [
+  "LIO-SAM: Tightly-coupled Lidar Inertial Odometry via Smoothing and Mapping"
+ ],
+ "subtitle": [],
+ "container-title": [
+  "2020 IEEE/RSJ International Conference on Intelligent Robots and Systems (IROS)"
+ ],
+ "short-container-title": [],
+ "event": {
+  "name": "2020 IEEE/RSJ International Conference on Intelligent Robots and Systems (IROS)",
+  "location": "Las Vegas, NV, USA",
+  "start": {
+   "date-parts": [
+    [
+     2020,
+     10,
+     24
+    ]
+   ]
+  },
+  "end": {
+   "date-parts": [
+    [
+     2021,
+     1,
+     24
+    ]
+   ]
+  }
+ },
+ "publisher": "IEEE",
+ "page": "5135-5142",
+ "issued": {
+  "date-parts": [
+   [
+    2020,
+    10,
+    24
+   ]
+  ]
+ },
+ "published-print": {
+  "date-parts": [
+   [
+    2020,
+    10,
+    24
+   ]
+  ]
+ },
+ "author": [
+  {
+   "given": "Tixiao",
+   "family": "Shan"
+  },
+  {
+   "given": "Brendan",
+   "family": "Englot"
+  },
+  {
+   "given": "Drew",
+   "family": "Meyers"
+  },
+  {
+   "given": "Wei",
+   "family": "Wang"
+  },
+  {
+   "given": "Carlo",
+   "family": "Ratti"
+  },
+  {
+   "given": "Daniela",
+   "family": "Rus"
+  }
+ ],
+ "DOI": "10.1109/iros45743.2020.9341176",
+ "URL": "https://doi.org/10.1109/iros45743.2020.9341176"
+}

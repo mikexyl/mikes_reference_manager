@@ -3,6 +3,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Item } from '@shared/types'
 import { creatorsShort, itemYear } from '@shared/util'
 import type { LibraryState } from '../useLibrary'
+import { copyCitations, exportBibtex } from '../citations'
+import { shortcut } from '../keys'
 import { errorText, Icon, useContextMenu, useToast, type MenuItem } from '../ui'
 import { ITEM_DRAG_TYPE, type View } from './Sidebar'
 
@@ -175,6 +177,13 @@ export function ItemTable({ items, lib, view, sort, setSort, selected, setSelect
           }
         })
       }
+      items.push({ separator: true, label: '' })
+      items.push({ label: 'Copy BibTeX', hint: shortcut('Shift+C'), onClick: () => void copyCitations(ids, 'bibtex', toast) })
+      items.push({ label: 'Copy reference', onClick: () => void copyCitations(ids, 'reference', toast) })
+      items.push({
+        label: 'Export BibTeX…',
+        onClick: () => void exportBibtex(ids, ids.length === 1 ? (item.data['citation-key'] ?? 'reference') : 'references', toast)
+      })
       items.push({ separator: true, label: '' })
       items.push({
         label: `Move ${ids.length > 1 ? `${ids.length} items ` : ''}to Trash`,

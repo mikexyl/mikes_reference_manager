@@ -12,7 +12,9 @@ const DEFAULTS: Omit<Settings, 'deviceId' | 'deviceName'> = {
   rcloneConfig: '',
   autoSyncMinutes: 5,
   connectorEnabled: true,
-  connectorToken: ''
+  connectorToken: '',
+  citationStyle: 'ieee',
+  citeFromCrossref: true
 }
 
 export class SettingsStore {

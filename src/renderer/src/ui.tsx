@@ -42,6 +42,8 @@ export interface MenuItem {
   disabled?: boolean
   children?: MenuItem[]
   separator?: boolean
+  /** Keyboard shortcut shown at the right. */
+  hint?: string
 }
 
 interface MenuState {
@@ -113,6 +115,7 @@ function MenuList({ items, x, y, onDone, nested }: { items: MenuItem[]; x: numbe
             }}
           >
             <span>{it.label}</span>
+            {it.hint && <span className="menu-hint">{it.hint}</span>}
             {it.children && <span className="menu-arrow">›</span>}
             {it.children && openSub === i && <SubMenu items={it.children} onDone={onDone} />}
           </div>

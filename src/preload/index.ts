@@ -17,6 +17,8 @@ const INVOKE_METHODS = [
   'addIdentifier',
   'addFiles',
   'pickFiles',
+  'copyCitations',
+  'exportBibtex',
   'updateItem',
   'refreshMetadata',
   'setTrashed',
@@ -65,6 +67,7 @@ api.onAuthLine = (cb) => on(EVENT_CHANNELS.authLine, cb)
 api.onImportProgress = (cb) => on(EVENT_CHANNELS.importProgress, cb)
 api.onConnectorStatus = (cb) => on(EVENT_CHANNELS.connectorStatus, cb)
 api.onOpenSettings = (cb) => on(EVENT_CHANNELS.openSettings, cb)
+api.onCitationProgress = (cb) => on(EVENT_CHANNELS.citationProgress, cb)
 
 contextBridge.exposeInMainWorld('api', api)
 

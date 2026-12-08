@@ -1,0 +1,69 @@
+{
+ "type": "book-chapter",
+ "title": [
+  "Microsoft COCO: Common Objects in Context"
+ ],
+ "subtitle": [],
+ "container-title": [
+  "Lecture Notes in Computer Science",
+  "Computer Vision – ECCV 2014"
+ ],
+ "short-container-title": [],
+ "publisher": "Springer International Publishing",
+ "publisher-location": "Cham",
+ "page": "740-755",
+ "ISBN": [
+  "9783319106014",
+  "9783319106021"
+ ],
+ "issued": {
+  "date-parts": [
+   [
+    2014
+   ]
+  ]
+ },
+ "published-print": {
+  "date-parts": [
+   [
+    2014
+   ]
+  ]
+ },
+ "author": [
+  {
+   "given": "Tsung-Yi",
+   "family": "Lin"
+  },
+  {
+   "given": "Michael",
+   "family": "Maire"
+  },
+  {
+   "given": "Serge",
+   "family": "Belongie"
+  },
+  {
+   "given": "James",
+   "family": "Hays"
+  },
+  {
+   "given": "Pietro",
+   "family": "Perona"
+  },
+  {
+   "given": "Deva",
+   "family": "Ramanan"
+  },
+  {
+   "given": "Piotr",
+   "family": "Dollár"
+  },
+  {
+   "given": "C. Lawrence",
+   "family": "Zitnick"
+  }
+ ],
+ "DOI": "10.1007/978-3-319-10602-1_48",
+ "URL": "https://doi.org/10.1007/978-3-319-10602-1_48"
+}

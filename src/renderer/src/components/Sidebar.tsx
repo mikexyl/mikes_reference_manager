@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { Item } from '@shared/types'
 import { type CollectionNode, type LibraryState, useCollectionTree, collectionSubtree } from '../useLibrary'
+import { exportBibtex } from '../citations'
 import { errorText, Icon, useContextMenu, useToast } from '../ui'
 
 export type View = { kind: 'all' } | { kind: 'unfiled' } | { kind: 'trash' } | { kind: 'collection'; id: string }
@@ -20,6 +21,7 @@ interface Props {
 export function Sidebar({ lib, view, setView, viewItems, tagFilter, setTagFilter }: Props) {
   const tree = useCollectionTree(lib.collections)
   const toast = useToast()
+  const menu = useContextMenu()
   const [editing, setEditing] = useState<string>()
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
   const [tagQuery, setTagQuery] = useState('')
@@ -50,6 +52,18 @@ export function Sidebar({ lib, view, setView, viewItems, tagFilter, setTagFilter
     } catch (e) {
       toast(errorText(e), 'error')
     }
+  }
+
+  /** Exports the library, or a collection with its subcollections, to a .bib file. */
+  const exportItems = (collectionId?: string) => {
+    const ids = collectionId ? collectionSubtree(lib.collections, collectionId) : undefined
+    const items = [...lib.items.values()].filter((i) => !i.trashed && (!ids || i.collections.some((c) => ids.has(c))))
+    const name = collectionId ? (lib.collections.get(collectionId)?.name ?? 'references') : 'library'
+    void exportBibtex(
+      items.map((i) => i.id),
+      name,
+      toast
+    )
   }
 
   const isActive = (v: View) => v.kind === view.kind && (v.kind !== 'collection' || (view.kind === 'collection' && view.id === v.id))
@@ -84,6 +98,10 @@ export function Sidebar({ lib, view, setView, viewItems, tagFilter, setTagFilter
             count={counts.all}
             active={isActive({ kind: 'all' })}
             onClick={() => setView({ kind: 'all' })}
+            onContextMenu={(e) => {
+              e.preventDefault()
+              menu(e, [{ label: 'Export library to BibTeX…', onClick: () => exportItems() }])
+            }}
           />
           <SideRow icon="inbox" label="Unfiled" active={isActive({ kind: 'unfiled' })} onClick={() => setView({ kind: 'unfiled' })} />
         </div>
@@ -128,6 +146,7 @@ export function Sidebar({ lib, view, setView, viewItems, tagFilter, setTagFilter
               editing={editing}
               setEditing={setEditing}
               onNewSub={(id) => void newCollection(id)}
+              onExport={exportItems}
               onDelete={async (id) => {
                 const name = lib.collections.get(id)?.name
                 if (!confirm(`Delete collection "${name}" and its subcollections? Items stay in your library.`)) return
@@ -187,16 +206,18 @@ function SideRow({
   label,
   count,
   active,
-  onClick
+  onClick,
+  onContextMenu
 }: {
   icon: string
   label: string
   count?: number
   active: boolean
   onClick: () => void
+  onContextMenu?: (e: React.MouseEvent) => void
 }) {
   return (
-    <div className={`side-row ${active ? 'active' : ''}`} onClick={onClick}>
+    <div className={`side-row ${active ? 'active' : ''}`} onClick={onClick} onContextMenu={onContextMenu}>
       <Icon name={icon} />
       <span className="side-label">{label}</span>
       {count !== undefined && <span className="side-count">{count}</span>}
@@ -214,6 +235,7 @@ interface RowProps {
   editing?: string
   setEditing: (id?: string) => void
   onNewSub: (id: string) => void
+  onExport: (id: string) => void
   onDelete: (id: string) => void
   dropTarget?: string
   setDropTarget: (id?: string) => void
@@ -221,8 +243,22 @@ interface RowProps {
 }
 
 function CollectionRow(props: RowProps) {
-  const { node, depth, isActive, onSelect, expanded, toggle, editing, setEditing, onNewSub, onDelete, dropTarget, setDropTarget, onDrop } =
-    props
+  const {
+    node,
+    depth,
+    isActive,
+    onSelect,
+    expanded,
+    toggle,
+    editing,
+    setEditing,
+    onNewSub,
+    onExport,
+    onDelete,
+    dropTarget,
+    setDropTarget,
+    onDrop
+  } = props
   const c = node.collection
   const menu = useContextMenu()
   const open = expanded.has(c.id)
@@ -252,6 +288,7 @@ function CollectionRow(props: RowProps) {
           menu(e, [
             { label: 'New subcollection', onClick: () => onNewSub(c.id) },
             { label: 'Rename', onClick: () => setEditing(c.id) },
+            { label: 'Export to BibTeX…', onClick: () => onExport(c.id) },
             { separator: true, label: '' },
             { label: 'Delete collection', danger: true, onClick: () => onDelete(c.id) }
           ])

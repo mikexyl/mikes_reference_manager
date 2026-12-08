@@ -196,6 +196,37 @@ export interface Settings {
   connectorEnabled: boolean
   /** Secret a connected browser extension sends with each request. Empty = no browser connected. */
   connectorToken: string
+  /** CSL style id for formatted references (see CITATION_STYLES). */
+  citationStyle: string
+  /** Cite items that have a DOI from Crossref's record instead of the library's copy. */
+  citeFromCrossref: boolean
+}
+
+/** Styles offered for formatted references; ids are CSL style names Crossref's formatter knows. */
+export const CITATION_STYLES: { id: string; label: string; numeric: boolean }[] = [
+  { id: 'ieee', label: 'IEEE', numeric: true },
+  { id: 'apa', label: 'APA (7th edition)', numeric: false },
+  { id: 'chicago-author-date', label: 'Chicago (author-date)', numeric: false },
+  { id: 'harvard-cite-them-right', label: 'Harvard', numeric: false },
+  { id: 'modern-language-association', label: 'MLA', numeric: false },
+  { id: 'vancouver', label: 'Vancouver', numeric: true },
+  { id: 'nature', label: 'Nature', numeric: true },
+  { id: 'association-for-computing-machinery', label: 'ACM', numeric: true }
+]
+
+export interface CitationExportResult {
+  count: number
+  /** Items cited from Crossref's (or another DOI registry's) record. */
+  fromCrossref: number
+  /** Of those, items without a DOI found on Crossref by their exact title. */
+  foundByTitle: number
+  /** Items left out (formatted references need a DOI) or cited from the library because Crossref could not be reached. */
+  skipped: string[]
+  offline: string[]
+  keysAdded: number
+  duplicateKeys: string[]
+  /** Where the file was saved; undefined when the save dialog was cancelled. */
+  path?: string
 }
 
 /** The local server the browser extension talks to. */

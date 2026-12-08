@@ -1,0 +1,184 @@
+{
+ "type": "journal-article",
+ "title": [
+  "Highly accurate protein structure prediction with AlphaFold"
+ ],
+ "subtitle": [],
+ "container-title": [
+  "Nature"
+ ],
+ "short-container-title": [
+  "Nature"
+ ],
+ "publisher": "Springer Science and Business Media LLC",
+ "volume": "596",
+ "issue": "7873",
+ "page": "583-589",
+ "issued": {
+  "date-parts": [
+   [
+    2021,
+    7,
+    15
+   ]
+  ]
+ },
+ "published-print": {
+  "date-parts": [
+   [
+    2021,
+    8,
+    26
+   ]
+  ]
+ },
+ "published-online": {
+  "date-parts": [
+   [
+    2021,
+    7,
+    15
+   ]
+  ]
+ },
+ "author": [
+  {
+   "given": "John",
+   "family": "Jumper"
+  },
+  {
+   "given": "Richard",
+   "family": "Evans"
+  },
+  {
+   "given": "Alexander",
+   "family": "Pritzel"
+  },
+  {
+   "given": "Tim",
+   "family": "Green"
+  },
+  {
+   "given": "Michael",
+   "family": "Figurnov"
+  },
+  {
+   "given": "Olaf",
+   "family": "Ronneberger"
+  },
+  {
+   "given": "Kathryn",
+   "family": "Tunyasuvunakool"
+  },
+  {
+   "given": "Russ",
+   "family": "Bates"
+  },
+  {
+   "given": "Augustin",
+   "family": "Žídek"
+  },
+  {
+   "given": "Anna",
+   "family": "Potapenko"
+  },
+  {
+   "given": "Alex",
+   "family": "Bridgland"
+  },
+  {
+   "given": "Clemens",
+   "family": "Meyer"
+  },
+  {
+   "given": "Simon A. A.",
+   "family": "Kohl"
+  },
+  {
+   "given": "Andrew J.",
+   "family": "Ballard"
+  },
+  {
+   "given": "Andrew",
+   "family": "Cowie"
+  },
+  {
+   "given": "Bernardino",
+   "family": "Romera-Paredes"
+  },
+  {
+   "given": "Stanislav",
+   "family": "Nikolov"
+  },
+  {
+   "given": "Rishub",
+   "family": "Jain"
+  },
+  {
+   "given": "Jonas",
+   "family": "Adler"
+  },
+  {
+   "given": "Trevor",
+   "family": "Back"
+  },
+  {
+   "given": "Stig",
+   "family": "Petersen"
+  },
+  {
+   "given": "David",
+   "family": "Reiman"
+  },
+  {
+   "given": "Ellen",
+   "family": "Clancy"
+  },
+  {
+   "given": "Michal",
+   "family": "Zielinski"
+  },
+  {
+   "given": "Martin",
+   "family": "Steinegger"
+  },
+  {
+   "given": "Michalina",
+   "family": "Pacholska"
+  },
+  {
+   "given": "Tamas",
+   "family": "Berghammer"
+  },
+  {
+   "given": "Sebastian",
+   "family": "Bodenstein"
+  },
+  {
+   "given": "David",
+   "family": "Silver"
+  },
+  {
+   "given": "Oriol",
+   "family": "Vinyals"
+  },
+  {
+   "given": "Andrew W.",
+   "family": "Senior"
+  },
+  {
+   "given": "Koray",
+   "family": "Kavukcuoglu"
+  },
+  {
+   "given": "Pushmeet",
+   "family": "Kohli"
+  },
+  {
+   "given": "Demis",
+   "family": "Hassabis"
+  }
+ ],
+ "DOI": "10.1038/s41586-021-03819-2",
+ "URL": "https://doi.org/10.1038/s41586-021-03819-2"
+}

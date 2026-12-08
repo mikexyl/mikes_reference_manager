@@ -89,6 +89,20 @@ const attention = snap.items.find((i) => i.data.arxiv === '1706.03762')
 assert.ok(attention, 'arXiv item missing')
 assert.equal(attention.attachments.length, 1, 'arXiv PDF should be attached')
 
+// Citations: BibTeX from Crossref (or arXiv for the preprint), and an IEEE reference from Crossref.
+const clip = () => app.evaluate(({ clipboard }) => clipboard.readText())
+const bib = await api(page, 'copyCitations', [attention.id, byDoi.item.id], 'bibtex')
+assert.equal(bib.count, 2)
+assert.equal(bib.keysAdded, 2, 'both items should get citation keys')
+const bibText = await clip()
+assert.match(bibText, /@misc\{vaswaniAttentionAllYou2017,[\s\S]*arXiv preprint arXiv:1706\.03762/)
+assert.match(bibText, /@article\{camposORBSLAM3AccurateOpenSource2021,[\s\S]*journal = \{IEEE Transactions on Robotics\}/)
+step(`copied BibTeX for 2 items (${bib.fromCrossref} from Crossref)`)
+const ref = await api(page, 'copyCitations', [byDoi.item.id], 'reference')
+assert.equal(ref.count, 1, `reference failed: ${JSON.stringify(ref)}`)
+assert.match(await clip(), /ORB-SLAM3[\s\S]*vol\. 37/)
+step('copied an IEEE reference')
+
 // Select the arXiv item and open its PDF.
 await page.click(`.tr:has-text("Attention Is All You Need")`)
 await page.waitForSelector('.detail .title-edit')

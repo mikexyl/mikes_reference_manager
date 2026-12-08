@@ -9,6 +9,7 @@ import { Sidebar, type View } from './components/Sidebar'
 import { StatusBar } from './components/StatusBar'
 import { collectionSubtree, useLibrary, useSyncStatus } from './useLibrary'
 import { ContextMenuProvider, errorText, Icon, ToastProvider, useToast } from './ui'
+import { copyCitations } from './citations'
 import { shortcut } from './keys'
 
 export interface ReaderTab {
@@ -37,6 +38,8 @@ function Shell() {
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'added', dir: -1 })
   const [selected, setSelected] = useState<Set<string>>(new Set())
+  const selectedRef = useRef(selected)
+  selectedRef.current = selected
   const [tabs, setTabs] = useState<ReaderTab[]>([])
   const [activeTab, setActiveTab] = useState<string>('library')
   const [showSettings, setShowSettings] = useState<false | 'cloud' | 'import' | 'general'>(false)
@@ -185,6 +188,11 @@ function Shell() {
       } else if (mod && e.key === ',') {
         e.preventDefault()
         setShowSettings('general')
+      } else if (mod && e.shiftKey && e.key.toLowerCase() === 'c' && activeTab === 'library') {
+        // Like Zotero's Quick Copy: the selected items' BibTeX, unless a text field has focus.
+        if ((e.target as HTMLElement).closest('input, textarea, [contenteditable]')) return
+        e.preventDefault()
+        void copyCitations([...selectedRef.current], 'bibtex', toast)
       }
     }
     window.addEventListener('keydown', onKey)

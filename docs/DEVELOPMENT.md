@@ -22,7 +22,8 @@ is handy for trying things without touching your real library (the tests use it)
 ## Layout
 
 ```
-src/shared/      types (CSL-JSON item data, annotations, settings), helpers, the IPC API
+src/shared/      types (CSL-JSON item data, annotations, settings), helpers, the IPC API,
+                 bibtex.ts (CSL-JSON to BibTeX, LaTeX escaping, Better BibTeX-style keys)
 src/main/        Electron main process
   index.ts         window, menu, IPC handlers
   library.ts       adding items, files, notes, annotations, collections, Zotero import
@@ -31,6 +32,7 @@ src/main/        Electron main process
   rclone.ts        wrapper around the rclone CLI
   accounts.ts      connecting/reconnecting cloud accounts (rclone authorize)
   metadata.ts      DOI / arXiv / ISBN / title lookups
+  citations.ts     citing: Crossref records and search, keys, BibTeX, formatted references
   pdfinfo.ts       finds a DOI, arXiv ID and title inside a PDF
   zotero.ts        reads a copy of zotero.sqlite
   connector.ts     the local server the browser extension talks to (127.0.0.1:23120)
@@ -167,6 +169,29 @@ The workflow then creates a draft release with the three files attached; check i
 press **Publish release**. **Run workflow** on the Actions tab builds the same files
 without a release, as workflow artifacts.
 
+## Citations
+
+- Copy BibTeX, Copy reference and Export BibTeX go through `Citations` in
+  `src/main/citations.ts`. For an item with a DOI it uses Crossref's REST record
+  (`api.crossref.org/works/<doi>`), merged with the library's copy: the library keeps
+  its citation key, its DOI spelling, and its author names when they carry accents the
+  publisher dropped. Items without a DOI are searched by title and first author, and
+  accepted only on an exact title match (ignoring case, punctuation and spaces), the
+  same first author and a year within one.
+- Only Crossref is asked. DOIs registered elsewhere (DataCite: Zenodo, arXiv's
+  10.48550, university repositories) are cited from the library, because those records
+  are usually thinner than what the library already has.
+- Formatted references come from Crossref's formatter (`doi.org` content negotiation,
+  `text/x-bibliography; style=<csl id>`). citeproc-js is AGPL, so references are not
+  rendered locally.
+- Requests stay within Crossref's public-pool limits: one at a time, at most about
+  4 lookups and 1 search a second, with retries on 429/5xx. No contact email is sent.
+  Answers are cached in `<data folder>/cache/citations.json` for 30 days (7 for "not
+  found"). Old copies are used when Crossref cannot be reached.
+- `toBibtex` in `src/shared/bibtex.ts` is pure and covered by `tests/bibtex.test.ts`,
+  using saved Crossref records in `tests/fixtures/crossref/`. The generated `.bib` was
+  checked with bibtex (IEEEtran, plainnat) and biber (biblatex).
+
 ## Tests
 
 ```bash
@@ -176,7 +201,8 @@ RM_APP_EXECUTABLE=dist/linux-unpacked/reference-manager npm run e2e   # same, ag
 npm run build && npm run e2e:extension   # the browser extension in a real Chrome (needs network, port 23120)
 ```
 
-The end-to-end test adds papers by arXiv ID and DOI, checks that the PDF text
+The end-to-end test adds papers by arXiv ID and DOI, copies their BibTeX and an IEEE
+reference, checks that the PDF text
 layer lines up with the rendered page, highlights text, syncs to a local folder
 standing in for the cloud, and opens the library on a second "computer".
 

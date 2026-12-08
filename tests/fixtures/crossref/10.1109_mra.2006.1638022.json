@@ -1,0 +1,45 @@
+{
+ "type": "journal-article",
+ "title": [
+  "Simultaneous localization and mapping: part I"
+ ],
+ "subtitle": [],
+ "container-title": [
+  "IEEE Robotics &amp; Automation Magazine"
+ ],
+ "short-container-title": [
+  "IEEE Robot. Automat. Mag."
+ ],
+ "publisher": "Institute of Electrical and Electronics Engineers (IEEE)",
+ "volume": "13",
+ "issue": "2",
+ "page": "99-110",
+ "issued": {
+  "date-parts": [
+   [
+    2006,
+    6
+   ]
+  ]
+ },
+ "published-print": {
+  "date-parts": [
+   [
+    2006,
+    6
+   ]
+  ]
+ },
+ "author": [
+  {
+   "given": "H.",
+   "family": "Durrant-Whyte"
+  },
+  {
+   "given": "T.",
+   "family": "Bailey"
+  }
+ ],
+ "DOI": "10.1109/mra.2006.1638022",
+ "URL": "https://doi.org/10.1109/mra.2006.1638022"
+}
