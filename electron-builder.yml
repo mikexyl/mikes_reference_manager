@@ -1,0 +1,41 @@
+appId: dev.mikexyl.referencemanager
+productName: Reference Manager
+directories:
+  buildResources: build
+  output: dist
+files:
+  - out/**
+  - package.json
+  # The main process only extracts text with pdf.js's Node (legacy) build; the
+  # renderer has its own bundled copy. Drop the rest (canvas bindings, maps).
+  - '!node_modules/@napi-rs/**'
+  - '!node_modules/pdfjs-dist/{build,web,image_decoders,types,cmaps,standard_fonts,iccs,wasm}/**'
+  - '!node_modules/pdfjs-dist/**/*.map'
+asarUnpack:
+  - node_modules/pdfjs-dist/**
+# The bundled rclone (resources/rclone/<os>-<arch>, filled by `npm run fetch-rclone`)
+# ships inside the app, so a new machine needs nothing else installed.
+extraResources:
+  - from: resources/rclone/${os}-${arch}
+    to: rclone
+    filter: ['**/*']
+linux:
+  target: [AppImage]
+  category: Office
+  executableName: reference-manager
+  syncDesktopName: true
+  icon: build/icon.png
+  synopsis: Reference manager that stores your library in your own cloud
+  description: Zotero-style reference manager that keeps your library and PDFs in Google Drive, OneDrive or Dropbox through rclone.
+  desktop:
+    entry:
+      Name: Reference Manager
+      Comment: Manage papers and PDFs stored in your own cloud
+      Keywords: references;citations;papers;pdf;zotero;
+appImage:
+  artifactName: ReferenceManager-${version}-${arch}.AppImage
+mac:
+  target: [dmg]
+  category: public.app-category.productivity
+win:
+  target: [nsis]

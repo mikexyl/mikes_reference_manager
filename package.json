@@ -1,0 +1,44 @@
+{
+  "name": "mikes-reference-manager",
+  "productName": "Reference Manager",
+  "desktopName": "reference-manager.desktop",
+  "version": "0.1.0",
+  "description": "Reference manager that keeps your library and PDFs in your own Google Drive, OneDrive or Dropbox (via rclone).",
+  "main": "./out/main/index.js",
+  "author": "Mike Xiangyu Liu",
+  "license": "MIT",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "start": "electron-vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "test": "vitest run",
+    "e2e": "node tests/e2e/smoke.mjs",
+    "dist": "node scripts/fetch-rclone.mjs && electron-vite build && electron-builder",
+    "dist:linux": "node scripts/fetch-rclone.mjs linux x64 && electron-vite build && electron-builder --linux AppImage",
+    "fetch-rclone": "node scripts/fetch-rclone.mjs"
+  },
+  "dependencies": {
+    "@tanstack/react-virtual": "^3.14.32",
+    "dompurify": "^3.5.1",
+    "fast-xml-parser": "^5.12.1",
+    "pdfjs-dist": "^6.5.438",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "playwright-core": "^1.65.2",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}
