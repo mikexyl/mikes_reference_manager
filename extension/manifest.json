@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Reference Manager Connector",
   "short_name": "Reference Manager",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Save papers from publisher sites, arXiv and PDFs to the Reference Manager desktop app in one click.",
   "minimum_chrome_version": "116",
   "action": {
