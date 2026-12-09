@@ -1,4 +1,4 @@
-// Service worker. It talks to the Reference Manager app on 127.0.0.1 and does
+// Service worker. It talks to the Mike's Shelf app on 127.0.0.1 and does
 // the saving, so a save carries on after the popup closes. The popup follows
 // along through chrome.storage.session ("save:<tabId>").
 //
@@ -28,11 +28,11 @@ async function call(path, { method = 'GET', json, body } = {}) {
   try {
     res = await fetch(APP + path, { method, headers, body })
   } catch {
-    throw new AppError('offline', 'Reference Manager is not running.')
+    throw new AppError('offline', "Mike's Shelf is not running.")
   }
   const data = await res.json().catch(() => ({}))
   if (res.status === 401) throw new AppError('unpaired', data.error || 'This browser is not connected yet.')
-  if (!res.ok) throw new AppError('failed', data.error || `Reference Manager answered with an error (${res.status}).`)
+  if (!res.ok) throw new AppError('failed', data.error || `Mike's Shelf answered with an error (${res.status}).`)
   return data
 }
 

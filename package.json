@@ -1,8 +1,8 @@
 {
-  "name": "mikes-reference-manager",
-  "productName": "Reference Manager",
-  "desktopName": "reference-manager.desktop",
-  "version": "0.1.1",
+  "name": "mikes-shelf",
+  "productName": "Mike's Shelf",
+  "desktopName": "mikes-shelf.desktop",
+  "version": "0.2.0",
   "description": "Reference manager that keeps your library and PDFs in your own Google Drive, OneDrive or Dropbox (via rclone).",
   "main": "./out/main/index.js",
   "author": "Mike Xiangyu Liu",

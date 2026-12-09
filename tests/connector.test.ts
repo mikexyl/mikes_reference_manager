@@ -76,7 +76,7 @@ const FAKE_PDF = new Uint8Array(Buffer.from('%PDF-1.4\n% not a real document\n')
 describe('connector server', () => {
   it('answers ping, and refuses web pages and other hosts', async () => {
     const { call } = await setup()
-    expect((await call('GET', '/ping')).body).toMatchObject({ app: 'Reference Manager', paired: false })
+    expect((await call('GET', '/ping')).body).toMatchObject({ app: "Mike's Shelf", paired: false })
     expect((await call('GET', '/ping', { headers: { Origin: 'https://evil.example' } })).status).toBe(403)
     expect((await call('GET', '/ping', { headers: { Origin: 'null' } })).status).toBe(403)
     expect((await call('GET', '/ping', { headers: { Host: 'evil.example:80' } })).status).toBe(403)

@@ -1,4 +1,4 @@
-# Reference Manager
+# Mike's Shelf
 
 A desktop reference manager in the spirit of Zotero and Mendeley that keeps your
 library **and your PDFs in your own Google Drive, OneDrive or Dropbox**. There is
@@ -61,23 +61,23 @@ Download the file for your computer from the
 [latest release](https://github.com/mikexyl/mikes_reference_manager/releases/latest).
 Each one carries everything it needs, rclone included.
 
-| Computer                             | File                                         |
-| ------------------------------------ | -------------------------------------------- |
-| Mac with Apple silicon (M1 or later) | `ReferenceManager-<version>-arm64.dmg`       |
-| Mac with an Intel processor          | `ReferenceManager-<version>-x64.dmg`         |
-| Linux, 64-bit                        | `ReferenceManager-<version>-x86_64.AppImage` |
+| Computer                             | File                                   |
+| ------------------------------------ | -------------------------------------- |
+| Mac with Apple silicon (M1 or later) | `MikesShelf-<version>-arm64.dmg`       |
+| Mac with an Intel processor          | `MikesShelf-<version>-x64.dmg`         |
+| Linux, 64-bit                        | `MikesShelf-<version>-x86_64.AppImage` |
 
 Not sure which Mac you have? Apple menu → **About This Mac**: "Chip: Apple M…"
 means Apple silicon, "Processor: … Intel …" means Intel.
 
 ### macOS
 
-1. Open the `.dmg` and drag **Reference Manager** into **Applications**.
+1. Open the `.dmg` and drag **Mike's Shelf** into **Applications**.
 2. Open it from Applications. The app is not notarized by Apple (that needs a paid
    Apple developer account), so the first time macOS refuses and says it could not
    verify the app. Click **Done**.
 3. Open **System Settings → Privacy & Security**, scroll down to the message about
-   Reference Manager and click **Open Anyway**, then confirm.
+   Mike's Shelf and click **Open Anyway**, then confirm.
 
 From then on it opens normally. On macOS 14 and older you can instead Control-click
 the app in Applications, choose **Open**, and click **Open** again.
@@ -86,7 +86,7 @@ If macOS says the app "is damaged", or later complains about `rclone`, clear the
 download flag in Terminal and open it again:
 
 ```bash
-xattr -dr com.apple.quarantine "/Applications/Reference Manager.app"
+xattr -dr com.apple.quarantine "/Applications/Mike's Shelf.app"
 ```
 
 ### Linux (AppImage)
@@ -96,8 +96,8 @@ installing anything. Put it wherever you like (for example `~/Applications/`), m
 it executable and start it:
 
 ```bash
-chmod +x ReferenceManager-*.AppImage
-./ReferenceManager-*.AppImage
+chmod +x MikesShelf-*.AppImage
+./MikesShelf-*.AppImage
 ```
 
 If it does not start, see [Troubleshooting](#troubleshooting).
@@ -110,8 +110,8 @@ Building needs [Node.js](https://nodejs.org) 22 or newer; the finished app does 
 git clone https://github.com/mikexyl/mikes_reference_manager.git
 cd mikes_reference_manager
 npm install
-npm run dist:linux   # Linux: dist/ReferenceManager-<version>-x86_64.AppImage
-npm run dist:mac     # on a Mac: dist/ReferenceManager-<version>-{arm64,x64}.dmg
+npm run dist:linux   # Linux: dist/MikesShelf-<version>-x86_64.AppImage
+npm run dist:mac     # on a Mac: dist/MikesShelf-<version>-{arm64,x64}.dmg
 ```
 
 Windows (`npm run dist`, an installer) has not been tested yet.
@@ -148,7 +148,7 @@ shows **Sign-in expired**, click **Reconnect**.
 ### 2. Choose where the library lives
 
 Click **Use for library** next to the account, keep the folder name
-`ReferenceManager` (or type another), and click **Use this location**. The folder
+`MikesShelf` (or type another), and click **Use this location**. The folder
 is created in your cloud storage if it does not exist.
 
 ### 3. Add your first paper
@@ -222,7 +222,7 @@ nothing new is created; you get a message and the existing item is selected.
 
 ### Saving from your browser
 
-The **Reference Manager Connector** extension for Chrome (Edge and Brave work too)
+The **Mike's Shelf Connector** extension for Chrome (Edge and Brave work too)
 adds a button to the browser's toolbar. On a paper's page, click it: the paper is saved
 to your library, with its PDF when the page offers one. The app has to be running.
 
@@ -233,7 +233,7 @@ the folder that comes with the app:
    puts a copy of the extension in the app's data folder and opens it.
 2. In Chrome, go to `chrome://extensions` and turn on **Developer mode** (top right).
 3. Click **Load unpacked** and choose that folder.
-4. Click the puzzle-piece icon in the toolbar and pin **Reference Manager Connector**.
+4. Click the puzzle-piece icon in the toolbar and pin **Mike's Shelf Connector**.
 
 **Connect it.** The first time you click the button, the extension offers **Connect**,
 and the app asks you to **Allow** it. That happens once per browser. Settings →
@@ -513,10 +513,10 @@ On macOS use <kbd>Cmd</kbd> instead of <kbd>Ctrl</kbd>.
 
 ## Where your data lives
 
-**In your cloud storage**, in the folder you chose (default `ReferenceManager`):
+**In your cloud storage**, in the folder you chose (default `MikesShelf`):
 
 ```
-ReferenceManager/
+MikesShelf/
   meta/    one small file per item and per collection (details, tags, notes, annotations)
   files/   your PDFs, named Author+Year-Title_id.pdf
 ```
@@ -528,11 +528,14 @@ the app.
 **On each computer**, the app keeps a working copy of the library and a cache of the
 PDFs you have opened:
 
-| System  | Folder                                            |
-| ------- | ------------------------------------------------- |
-| Linux   | `~/.config/Reference Manager`                     |
-| macOS   | `~/Library/Application Support/Reference Manager` |
-| Windows | `%APPDATA%\Reference Manager`                     |
+| System  | Folder                                       |
+| ------- | -------------------------------------------- |
+| Linux   | `~/.config/Mike's Shelf`                     |
+| macOS   | `~/Library/Application Support/Mike's Shelf` |
+| Windows | `%APPDATA%\Mike's Shelf`                     |
+
+The app was called Reference Manager before version 0.2. A computer that ran it then
+keeps its `Reference Manager` folder, so nothing needs moving.
 
 Once the status bar says **Synced**, everything in it is also in your cloud folder.
 The copy of the browser extension that Chrome loads is in `browser-extension/` there.
@@ -545,7 +548,7 @@ touches the library folder you chose.
 
 ## Troubleshooting
 
-**The AppImage doesn't start.** Make it executable (`chmod +x ReferenceManager-*.AppImage`).
+**The AppImage doesn't start.** Make it executable (`chmod +x MikesShelf-*.AppImage`).
 AppImages need FUSE 2; on Ubuntu 22.04 install it with `sudo apt install libfuse2`,
 and on Ubuntu 24.04 with `sudo apt install libfuse2t64`.
 
@@ -566,7 +569,7 @@ built-in Google access is shared by everyone who uses rclone. Create your own
 (free) Google client ID with [rclone's guide](https://rclone.org/drive/#making-your-own-client-id)
 and add it to the account with `rclone config`.
 
-**The extension says "Reference Manager isn't running".** Open the app. If it is
+**The extension says "Mike's Shelf isn't running".** Open the app. If it is
 open, look at Settings → Browser, which says whether the app is ready for the
 extension. "Port 23120 is already in use" means another program, often a second copy
 of the app, holds the connection; close it and restart the app.

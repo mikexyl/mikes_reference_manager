@@ -3,7 +3,7 @@
 // one library through a local folder standing in for the cloud.
 //
 //   node tests/e2e/smoke.mjs [path/to/some.pdf]
-//   RM_APP_EXECUTABLE=dist/linux-unpacked/reference-manager node tests/e2e/smoke.mjs   (packaged build)
+//   RM_APP_EXECUTABLE=dist/linux-unpacked/mikes-shelf node tests/e2e/smoke.mjs   (packaged build)
 //
 // Needs network access for the DOI/arXiv lookups. Screenshots go to test-results/.
 import { _electron as electron } from 'playwright-core'
@@ -24,7 +24,7 @@ const slow = Number(process.env.RM_E2E_SLOW) || 1
 const T = (ms) => ms * slow
 
 async function launch(name) {
-  // RM_APP_EXECUTABLE tests a packaged build, e.g. dist/linux-unpacked/reference-manager.
+  // RM_APP_EXECUTABLE tests a packaged build, e.g. dist/linux-unpacked/mikes-shelf.
   const packaged = process.env.RM_APP_EXECUTABLE
   const app = await electron.launch({
     executablePath: packaged || join(root, 'node_modules/.bin/electron'),

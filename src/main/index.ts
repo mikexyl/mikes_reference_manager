@@ -1,5 +1,5 @@
 import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, Menu, shell } from 'electron'
-import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { EVENT_CHANNELS, type Api } from '@shared/api'
 import type { CitationExportResult, Item, LibraryRecord } from '@shared/types'
@@ -14,8 +14,26 @@ import { SyncEngine } from './sync'
 import { detectZotero, findZoteroDataDir } from './zotero'
 
 // RM_DATA_DIR lets you run separate libraries side by side (and is used by the tests).
-const dataDir = process.env.RM_DATA_DIR || app.getPath('userData')
-if (process.env.RM_DATA_DIR) app.setPath('userData', dataDir)
+// A computer set up before the app was renamed from "Reference Manager" keeps its data
+// folder: it may hold changes not yet uploaded, and Chrome loads the extension from it.
+const legacyDataDir = join(app.getPath('appData'), 'Reference Manager')
+const dataDir =
+  process.env.RM_DATA_DIR ||
+  (!existsSync(join(app.getPath('userData'), 'settings.json')) && existsSync(join(legacyDataDir, 'settings.json'))
+    ? legacyDataDir
+    : app.getPath('userData'))
+if (dataDir !== app.getPath('userData')) {
+  const unused = app.getPath('userData')
+  app.setPath('userData', dataDir)
+  // Electron creates the default folder at start-up; take it away again (only if empty).
+  if (dataDir === legacyDataDir) {
+    try {
+      rmdirSync(unused)
+    } catch {
+      /* not there, or not empty */
+    }
+  }
+}
 
 if (!app.requestSingleInstanceLock()) {
   app.quit()
@@ -91,7 +109,7 @@ async function main(): Promise<void> {
         noLink: true,
         title: 'Connect browser extension',
         message: 'Let your browser save papers to this library?',
-        detail: `The Reference Manager browser extension (${origin}) is asking to connect. Allow it only if you just clicked Connect in the extension.`
+        detail: `The Mike's Shelf browser extension (${origin}) is asking to connect. Allow it only if you just clicked Connect in the extension.`
       }
       const r = win ? await dialog.showMessageBox(win, options) : await dialog.showMessageBox(options)
       return r.response === 0
@@ -327,7 +345,7 @@ async function main(): Promise<void> {
       minWidth: 900,
       minHeight: 560,
       show: false,
-      title: 'Reference Manager',
+      title: "Mike's Shelf",
       webPreferences: {
         preload: join(__dirname, '../preload/index.js'),
         contextIsolation: true,

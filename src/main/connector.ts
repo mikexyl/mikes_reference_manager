@@ -190,7 +190,7 @@ export class ConnectorServer extends EventEmitter {
       this.server = undefined
       this.error =
         (e as NodeJS.ErrnoException).code === 'EADDRINUSE'
-          ? `Port ${this.opts.port} is already in use, perhaps by another copy of Reference Manager.`
+          ? `Port ${this.opts.port} is already in use, perhaps by another copy of Mike's Shelf.`
           : (e as Error).message
     }
     this.changed()
@@ -238,17 +238,17 @@ export class ConnectorServer extends EventEmitter {
     if (host !== `127.0.0.1:${this.port}` && host !== `localhost:${this.port}`) throw new HttpError(403, 'Wrong host.')
     const origin = req.headers.origin
     if (origin !== undefined && !EXTENSION_ORIGIN.test(origin)) {
-      throw new HttpError(403, 'Only the Reference Manager browser extension can use this.')
+      throw new HttpError(403, "Only the Mike's Shelf browser extension can use this.")
     }
     const url = new URL(req.url ?? '/', 'http://127.0.0.1')
     const query = (k: string) => url.searchParams.get(k) || undefined
     const route = `${req.method} ${url.pathname}`
 
     if (route === 'GET /connector/ping') {
-      return { app: 'Reference Manager', version: this.opts.version, api: API_VERSION, paired: this.authorized(req) }
+      return { app: "Mike's Shelf", version: this.opts.version, api: API_VERSION, paired: this.authorized(req) }
     }
     if (route === 'POST /connector/pair') return this.pair(origin)
-    if (!this.authorized(req)) throw new HttpError(401, 'This browser is not connected to Reference Manager yet.')
+    if (!this.authorized(req)) throw new HttpError(401, "This browser is not connected to Mike's Shelf yet.")
 
     const lib = this.opts.library
     switch (route) {
@@ -281,10 +281,10 @@ export class ConnectorServer extends EventEmitter {
 
   private async pair(origin: string | undefined): Promise<{ token: string }> {
     if (!origin) throw new HttpError(403, 'Only the browser extension can connect.')
-    if (this.pairing) throw new HttpError(409, 'Reference Manager is already asking. Look for its window.')
+    if (this.pairing) throw new HttpError(409, "Mike's Shelf is already asking. Look for its window.")
     this.pairing = true
     try {
-      if (!(await this.opts.approvePairing(origin))) throw new HttpError(403, 'Not allowed in Reference Manager.')
+      if (!(await this.opts.approvePairing(origin))) throw new HttpError(403, "Not allowed in Mike's Shelf.")
       let token = this.opts.getToken()
       if (!token) {
         token = randomBytes(32).toString('hex')

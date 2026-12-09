@@ -7,7 +7,7 @@ import { writeFileAtomic } from './store'
 
 const DEFAULTS: Omit<Settings, 'deviceId' | 'deviceName'> = {
   remoteName: '',
-  remotePath: 'ReferenceManager',
+  remotePath: 'MikesShelf',
   rclonePath: '',
   rcloneConfig: '',
   autoSyncMinutes: 5,
@@ -49,7 +49,7 @@ export class SettingsStore {
   }
 }
 
-/** The rclone path of the library root, e.g. "googledrive:ReferenceManager". Empty = not set. */
+/** The rclone path of the library root, e.g. "googledrive:MikesShelf". Empty = not set. */
 export function libraryRoot(s: Pick<Settings, 'remoteName' | 'remotePath'>): string {
   const path = s.remotePath.trim().replace(/^\/+|\/+$/g, '')
   if (s.remoteName) return `${s.remoteName}:${path}`

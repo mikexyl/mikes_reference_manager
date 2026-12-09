@@ -1,5 +1,5 @@
-appId: dev.mikexyl.referencemanager
-productName: Reference Manager
+appId: dev.mikexyl.mikesshelf
+productName: "Mike's Shelf"
 directories:
   buildResources: build
   output: dist
@@ -26,18 +26,19 @@ extraResources:
 linux:
   target: [AppImage]
   category: Office
-  executableName: reference-manager
+  executableName: mikes-shelf
   syncDesktopName: true
   icon: build/icon.png
   synopsis: Reference manager that stores your library in your own cloud
   description: Zotero-style reference manager that keeps your library and PDFs in Google Drive, OneDrive or Dropbox through rclone.
   desktop:
     entry:
-      Name: Reference Manager
+      Name: "Mike's Shelf"
+      GenericName: Reference Manager
       Comment: Manage papers and PDFs stored in your own cloud
-      Keywords: references;citations;papers;pdf;zotero;
+      Keywords: reference manager;references;citations;bibtex;papers;pdf;zotero;
 appImage:
-  artifactName: ReferenceManager-${version}-${arch}.AppImage
+  artifactName: MikesShelf-${version}-${arch}.AppImage
 mac:
   target:
     - target: dmg
@@ -49,6 +50,6 @@ mac:
   identity: '-'
   hardenedRuntime: false
 dmg:
-  artifactName: ReferenceManager-${version}-${arch}.${ext}
+  artifactName: MikesShelf-${version}-${arch}.${ext}
 win:
   target: [nsis]

@@ -505,7 +505,7 @@ function BrowserTab() {
             Click <b>Load unpacked</b> and choose that folder.
           </li>
           <li>
-            Pin <b>Reference Manager Connector</b> from the puzzle-piece menu, open a paper and click its button.
+            Pin <b>Mike's Shelf Connector</b> from the puzzle-piece menu, open a paper and click its button.
           </li>
         </ol>
         <p className="muted small">

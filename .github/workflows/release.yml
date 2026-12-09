@@ -41,7 +41,7 @@ jobs:
       - name: End-to-end test (Apple Silicon build)
         run: npm run e2e
         env:
-          RM_APP_EXECUTABLE: dist/mac-arm64/Reference Manager.app/Contents/MacOS/Reference Manager
+          RM_APP_EXECUTABLE: dist/mac-arm64/Mike's Shelf.app/Contents/MacOS/Mike's Shelf
       - name: End-to-end test (Intel build, under Rosetta)
         run: |
           if ! arch -x86_64 /usr/bin/true 2>/dev/null; then
@@ -50,7 +50,7 @@ jobs:
           fi
           npm run e2e
         env:
-          RM_APP_EXECUTABLE: dist/mac/Reference Manager.app/Contents/MacOS/Reference Manager
+          RM_APP_EXECUTABLE: dist/mac/Mike's Shelf.app/Contents/MacOS/Mike's Shelf
           RM_E2E_SLOW: 6 # emulated x86 on a virtual machine is many times slower
       - uses: actions/upload-artifact@v7
         if: always()
@@ -106,4 +106,4 @@ jobs:
         run: |
           ls -l files
           gh release create "$TAG" files/* --repo "$GITHUB_REPOSITORY" --draft \
-            --title "Reference Manager ${TAG#v}" --generate-notes
+            --title "Mike's Shelf ${TAG#v}" --generate-notes

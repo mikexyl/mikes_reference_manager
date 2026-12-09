@@ -68,7 +68,7 @@ async function highlight(page, fromText, toText, colorIndex) {
 // ---------- 1. build the demo library ----------
 let { app, page } = await launch()
 await api(page, 'updateSettings', { rcloneConfig: rcloneConf })
-await api(page, 'setLocation', 'demo', 'ReferenceManager', false)
+await api(page, 'setLocation', 'demo', 'MikesShelf', false)
 
 const papers = [
   ['1512.03385', 'resnet'],

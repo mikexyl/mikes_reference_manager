@@ -240,7 +240,7 @@ try {
   popup = await popupFor(await tabIdOf('https://example.com/'))
   await until('the offline view', async () => (await popup.visibleView()) === 'offline')
   await popup.shot('ext-04-offline.png')
-  step('connection off in the app: popup says Reference Manager is not running')
+  step('connection off in the app: popup says Mike's Shelf is not running')
   await api('setConnectorEnabled', true)
   await popup.evaluate(`document.querySelector('[data-view="offline"] [data-action="retry"]').click()`)
   s = await savedState(popup, true)

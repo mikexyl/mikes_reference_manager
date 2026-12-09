@@ -9,7 +9,7 @@ import { parseDate } from '@shared/util'
 //   title -> Crossref bibliographic search, then DOI lookup
 // No personal data is sent; only the identifier or title being looked up.
 
-export const USER_AGENT = 'ReferenceManager/0.1 (desktop reference manager; +https://github.com/mikexyl/mikes_reference_manager)'
+export const USER_AGENT = 'MikesShelf (desktop reference manager; +https://github.com/mikexyl/mikes_reference_manager)'
 
 export type Identifier =
   { kind: 'doi'; value: string } | { kind: 'arxiv'; value: string } | { kind: 'isbn'; value: string } | { kind: 'title'; value: string }

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <!-- Reference Manager: four books on a shelf, standing as an M. -->
+  <!-- Mike's Shelf: four books on a shelf, standing as an M. -->
   <!-- Simplified for 16-32 px (browser toolbar): no spine details, larger books. -->
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">

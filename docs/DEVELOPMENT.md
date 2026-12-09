@@ -65,10 +65,10 @@ scripts/         fetch-rclone.mjs (bundled rclone), demo-media.mjs (README image
 - A sync pushes local records, pulls remote ones, deletes files of deleted items,
   then uploads pending files in batches (about 500 MB or 200 files each) until
   none are left.
-- Locally, under the data folder (`~/.config/Reference Manager` on Linux):
-  `library/records/` (current state), `library/outbox/` (changes not yet
-  uploaded), `library/mirror/` (copy of the cloud's `meta/`), `library/files/`
-  (PDF cache), `library/state.json`.
+- Locally, under the data folder (`~/.config/Mike's Shelf` on Linux, or
+  `Reference Manager` on computers set up before the rename): `library/records/`
+  (current state), `library/outbox/` (changes not yet uploaded), `library/mirror/`
+  (copy of the cloud's `meta/`), `library/files/` (PDF cache), `library/state.json`.
 
 ## Browser extension
 
@@ -127,8 +127,8 @@ background scripts rather than a service worker, so it needs a small manifest ch
 ## Packaging
 
 ```bash
-npm run dist:linux     # dist/ReferenceManager-<version>-x86_64.AppImage
-npm run dist:mac       # on a Mac: dist/ReferenceManager-<version>-{arm64,x64}.dmg
+npm run dist:linux     # dist/MikesShelf-<version>-x86_64.AppImage
+npm run dist:mac       # on a Mac: dist/MikesShelf-<version>-{arm64,x64}.dmg
 npm run dist           # installers for the OS you are on
 ```
 
@@ -209,7 +209,7 @@ without a release, as workflow artifacts.
 ```bash
 npm test                       # unit tests, incl. two-computer sync through a folder with real rclone
 npm run build && npm run e2e   # drives the real app window with Playwright (needs network)
-RM_APP_EXECUTABLE=dist/linux-unpacked/reference-manager npm run e2e   # same, against the packaged app
+RM_APP_EXECUTABLE=dist/linux-unpacked/mikes-shelf npm run e2e   # same, against the packaged app
 npm run build && npm run e2e:extension   # the browser extension in a real Chrome (needs network, port 23120)
 ```
 

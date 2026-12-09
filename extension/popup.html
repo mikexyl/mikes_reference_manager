@@ -2,22 +2,22 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>Reference Manager</title>
+    <title>Mike's Shelf</title>
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
     <header>
       <img src="icons/32.png" width="20" height="20" alt="" />
-      <span>Reference Manager</span>
+      <span>Mike's Shelf</span>
     </header>
 
     <main>
       <section data-view="loading">
-        <p class="line"><span class="spinner"></span> Connecting to Reference Manager…</p>
+        <p class="line"><span class="spinner"></span> Connecting to Mike's Shelf…</p>
       </section>
 
       <section data-view="offline" hidden>
-        <h1>Reference Manager isn’t running</h1>
+        <h1>Mike's Shelf isn’t running</h1>
         <p class="soft">Open the app on this computer, then try again.</p>
         <p class="soft small">If it is open, check Settings → Browser in the app.</p>
         <button class="primary" data-action="retry">Try again</button>
@@ -25,9 +25,9 @@
 
       <section data-view="connect" hidden>
         <h1>Connect this browser</h1>
-        <p class="soft">Reference Manager will ask you to allow this browser to save papers to your library.</p>
+        <p class="soft">Mike's Shelf will ask you to allow this browser to save papers to your library.</p>
         <button class="primary" data-action="connect">Connect</button>
-        <p class="line soft" data-waiting hidden><span class="spinner"></span> Switch to Reference Manager and click Allow.</p>
+        <p class="line soft" data-waiting hidden><span class="spinner"></span> Switch to Mike's Shelf and click Allow.</p>
         <p class="error" data-connect-error hidden></p>
       </section>
 
