@@ -1,22 +1,55 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <!-- macOS variant of icon.svg: shrunk to Apple's icon grid (824 of 1024) so it sits like other Dock icons. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Reference Manager: four books on a shelf, standing as an M. -->
+  <!-- macOS: the tile sits on Apple's icon grid (824 of 1024) with the system's shadow. -->
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#4f86f7"/>
-      <stop offset="1" stop-color="#2556c9"/>
+      <stop offset="0" stop-color="#2d3c84"/>
+      <stop offset="1" stop-color="#151d47"/>
     </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#000" flood-opacity="0.28"/>
+    </filter>
+    <path id="tile" d="M1024.0 512.0 C1024.0 587.6 1023.4 689.1 1022.2 738.8 C1021.1 788.4 1019.3 789.9 1016.9 810.2 C1014.6 830.5 1011.6 845.7 1008.0 860.7 C1004.4 875.6 1000.3 888.2 995.4 900.0 C990.5 911.9 985.0 922.2 978.7 931.8 C972.4 941.4 965.5 949.9 957.7 957.7 C949.9 965.5 941.4 972.4 931.8 978.7 C922.2 985.0 911.9 990.5 900.0 995.4 C888.2 1000.3 875.6 1004.4 860.7 1008.0 C845.7 1011.6 830.5 1014.6 810.2 1016.9 C789.9 1019.3 788.4 1021.1 738.8 1022.2 C689.1 1023.4 587.6 1024.0 512.0 1024.0 C436.4 1024.0 334.9 1023.4 285.2 1022.2 C235.6 1021.1 234.1 1019.3 213.8 1016.9 C193.5 1014.6 178.3 1011.6 163.3 1008.0 C148.4 1004.4 135.8 1000.3 124.0 995.4 C112.1 990.5 101.8 985.0 92.2 978.7 C82.6 972.4 74.1 965.5 66.3 957.7 C58.5 949.9 51.6 941.4 45.3 931.8 C39.0 922.2 33.5 911.9 28.6 900.0 C23.7 888.2 19.6 875.6 16.0 860.7 C12.4 845.7 9.4 830.5 7.1 810.2 C4.7 789.9 2.9 788.4 1.8 738.8 C0.6 689.1 0.0 587.6 0.0 512.0 C0.0 436.4 0.6 334.9 1.8 285.2 C2.9 235.6 4.7 234.1 7.1 213.8 C9.4 193.5 12.4 178.3 16.0 163.3 C19.6 148.4 23.7 135.8 28.6 124.0 C33.5 112.1 39.0 101.8 45.3 92.2 C51.6 82.6 58.5 74.1 66.3 66.3 C74.1 58.5 82.6 51.6 92.2 45.3 C101.8 39.0 112.1 33.5 124.0 28.6 C135.8 23.7 148.4 19.6 163.3 16.0 C178.3 12.4 193.5 9.4 213.8 7.1 C234.1 4.7 235.6 2.9 285.2 1.8 C334.9 0.6 436.4 0.0 512.0 0.0 C587.6 -0.0 689.1 0.6 738.8 1.8 C788.4 2.9 789.9 4.7 810.2 7.1 C830.5 9.4 845.7 12.4 860.7 16.0 C875.6 19.6 888.2 23.7 900.0 28.6 C911.9 33.5 922.2 39.0 931.8 45.3 C941.4 51.6 949.9 58.5 957.7 66.3 C965.5 74.1 972.4 82.6 978.7 92.2 C985.0 101.8 990.5 112.1 995.4 124.0 C1000.3 135.8 1004.4 148.4 1008.0 163.3 C1011.6 178.3 1014.6 193.5 1016.9 213.8 C1019.3 234.1 1021.1 235.6 1022.2 285.2 C1023.4 334.9 1024.0 436.4 1024.0 512.0Z"/>
   </defs>
-  <g transform="translate(28.690 28.690) scale(0.887931)">
-  <rect x="24" y="24" width="464" height="464" rx="104" fill="url(#bg)"/>
-  <!-- stacked papers -->
-  <rect x="150" y="118" width="196" height="252" rx="18" fill="#ffffff" opacity="0.45" transform="rotate(-8 248 244)"/>
-  <rect x="166" y="112" width="196" height="252" rx="18" fill="#ffffff"/>
-  <rect x="196" y="156" width="136" height="14" rx="7" fill="#2556c9"/>
-  <rect x="196" y="190" width="112" height="10" rx="5" fill="#9db6ec"/>
-  <rect x="196" y="214" width="124" height="10" rx="5" fill="#9db6ec"/>
-  <rect x="196" y="238" width="96" height="10" rx="5" fill="#9db6ec"/>
-  <rect x="196" y="262" width="118" height="10" rx="5" fill="#ffd400"/>
-  <!-- cloud -->
-  <path d="M190 412h176a52 52 0 0 0 6-103.6A72 72 0 0 0 233 300a50 50 0 0 0-43 112z" fill="#ffffff" stroke="#2556c9" stroke-width="12" stroke-linejoin="round"/>
-</g>
+  <g transform="translate(100 100) scale(0.804688)">
+  <use href="#tile" fill="#000" filter="url(#shadow)"/>
+  <use href="#tile" fill="url(#bg)"/>
+  <g transform="translate(512 512) scale(1.16) translate(-512 -520)">
+    <!-- upright, left stroke -->
+    <g transform="translate(200 240.0)">
+      <rect x="0" width="112" height="502.0" rx="18" fill="#ff6a55"/>
+      <rect x="0" width="20" height="502.0" rx="9" fill="#fff" opacity="0.18"/>
+      <rect x="0" y="52" width="112" height="16" fill="#d6483a"/>
+      <rect x="0" y="416.0" width="112" height="16" fill="#d6483a"/>
+      <rect x="24.6" y="150.6" width="62.7" height="95.4" rx="8" fill="#ffd9d2"/>
+    </g>
+    <!-- upright, right stroke -->
+    <g transform="translate(824 240.0)">
+      <rect x="-112" width="112" height="502.0" rx="18" fill="#2ec4b0"/>
+      <rect x="-112" width="20" height="502.0" rx="9" fill="#fff" opacity="0.18"/>
+      <rect x="-112" y="52" width="112" height="16" fill="#1c9a8a"/>
+      <rect x="-112" y="416.0" width="112" height="16" fill="#1c9a8a"/>
+      <rect x="-87.4" y="150.6" width="62.7" height="95.4" rx="8" fill="#d4f5f0"/>
+    </g>
+    <!-- leaning left -->
+    <g transform="translate(312 260.3) rotate(-13.36)">
+      <rect x="0" width="88" height="495.1" rx="18" fill="#f5efe4"/>
+      <rect x="0" width="16" height="495.1" rx="9" fill="#fff" opacity="0.18"/>
+      <rect x="0" y="52" width="88" height="16" fill="#2d3c84"/>
+      <rect x="0" y="409.1" width="88" height="16" fill="#2d3c84"/>
+      <rect x="19.4" y="148.5" width="49.3" height="94.1" rx="8" fill="#2d3c84"/>
+    </g>
+    <!-- leaning right -->
+    <g transform="translate(712 260.3) rotate(13.36)">
+      <rect x="-88" width="88" height="495.1" rx="18" fill="#ffb52e"/>
+      <rect x="-88" width="16" height="495.1" rx="9" fill="#fff" opacity="0.18"/>
+      <rect x="-88" y="52" width="88" height="16" fill="#d98d0c"/>
+      <rect x="-88" y="409.1" width="88" height="16" fill="#d98d0c"/>
+      <rect x="-68.6" y="148.5" width="49.3" height="94.1" rx="8" fill="#fff0cc"/>
+    </g>
+    <!-- shelf -->
+    <rect x="168" y="742" width="688" height="40" rx="20" fill="#e6dccb"/>
+    <rect x="168" y="768" width="688" height="14" rx="7" fill="#000" opacity="0.12"/>
+  </g>
+  </g>
 </svg>

@@ -145,6 +145,18 @@ FORCE=1 npm run fetch-rclone
 The AppImage needs FUSE 2 (`libfuse2`). Build the macOS and Windows installers on
 those systems.
 
+The icon (four books standing as an M) is drawn in `build/icon.svg`. `icon-mac.svg`
+is the same tile on Apple's icon grid, with its shadow, and `icon-small.svg` is a
+simpler version for the extension's 16 and 32 px icons. After changing them, render
+the PNGs:
+
+```bash
+rsvg-convert -w 512 -h 512 build/icon.svg -o build/icon.png
+rsvg-convert -w 1024 -h 1024 build/icon-mac.svg -o build/icon-mac.png
+for s in 16 32; do rsvg-convert -w $s -h $s build/icon-small.svg -o extension/icons/$s.png; done
+for s in 48 128; do rsvg-convert -w $s -h $s build/icon.svg -o extension/icons/$s.png; done
+```
+
 There is no Apple Developer ID, so the Mac app is signed ad hoc (`identity: '-'` in
 `electron-builder.yml`): Apple silicon refuses to run unsigned code at all, and an ad
 hoc signature is enough for that. It is not notarized, so Gatekeeper asks once on
