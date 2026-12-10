@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { identifierFromUrl, mergePageData, readCapture, readPage, type PageCapture } from '../src/main/webpage'
+import { identifierFromUrl, mergePageData, readCapture, readIeee, readPage, type PageCapture } from '../src/main/webpage'
+import { KIMERA_DOI, KIMERA_IEEE, KIMERA_TITLE } from './fixtures/web'
 
 const page = (url: string, meta: [string, string][], extra: Partial<PageCapture> = {}): PageCapture => ({
   url,
@@ -198,5 +199,95 @@ describe('merging page details into a lookup', () => {
       abstract: 'Abstract from the page',
       URL: 'https://example.org'
     })
+  })
+})
+
+describe('IEEE Xplore', () => {
+  const ieeePage = (url: string, extra: Partial<PageCapture> = {}) =>
+    readCapture({
+      url,
+      title: 'IEEE Xplore',
+      contentType: 'text/html',
+      meta: [['og:title', 'Kimera']],
+      jsonLd: [],
+      ieee: KIMERA_IEEE,
+      ...extra
+    })
+
+  it('reads the record its paper pages embed', () => {
+    const info = readPage(ieeePage('https://ieeexplore.ieee.org/document/9196885'))
+    expect(info.scholarly).toBe(true)
+    expect(info.identifiers).toEqual([{ kind: 'doi', value: KIMERA_DOI }])
+    expect(info.pdfUrl).toBe('https://ieeexplore.ieee.org/stamp/stamp.jsp?tp=&arnumber=9196885')
+    expect(info.data).toEqual({
+      type: 'paper-conference',
+      title: KIMERA_TITLE,
+      author: [
+        { family: 'Rosinol', given: 'Antoni' },
+        { family: 'Abate', given: 'Marcus' },
+        { family: 'Carlone', given: 'Luca' }
+      ],
+      'container-title': '2020 IEEE International Conference on Robotics and Automation (ICRA)',
+      issued: { 'date-parts': [[2020, 5]] },
+      page: '1689-1696',
+      publisher: 'IEEE',
+      ISBN: '978-1-7281-7395-5',
+      ISSN: '2577-087X',
+      DOI: KIMERA_DOI,
+      abstract: 'We provide an open-source C++ library for real-time metric-semantic visual-inertial SLAM.',
+      URL: 'https://ieeexplore.ieee.org/document/9196885'
+    })
+  })
+
+  it('reads the PDF view and the PDF itself from the same record', () => {
+    const view = readPage(ieeePage('https://ieeexplore.ieee.org/stamp/stamp.jsp?tp=&arnumber=9196885'))
+    expect(view.data.title).toBe(KIMERA_TITLE)
+    expect(view.isPdf).toBe(false)
+    const pdfUrl = 'https://ieeexplore.ieee.org/stampPDF/getPDF.jsp?tp=&arnumber=9196885&ref='
+    const pdf = readPage(ieeePage(pdfUrl, { contentType: 'application/pdf' }))
+    expect(pdf.isPdf).toBe(true)
+    expect(pdf.pdfUrl).toBe(pdfUrl)
+    expect(pdf.identifiers).toEqual([{ kind: 'doi', value: KIMERA_DOI }])
+  })
+
+  it('types journal articles, books and standards', () => {
+    const journal = readIeee(
+      {
+        ...KIMERA_IEEE,
+        isConference: false,
+        isJournal: true,
+        contentType: 'periodicals',
+        volume: '37',
+        issue: '6',
+        publicationDate: 'Dec. 2021',
+        publicationYear: '2021'
+      },
+      ieeePage('https://ieeexplore.ieee.org/document/9440682')
+    )
+    expect(journal?.data).toMatchObject({ type: 'article-journal', volume: '37', issue: '6', issued: { 'date-parts': [[2021, 12]] } })
+    const book = readIeee(
+      { ...KIMERA_IEEE, isConference: false, isBook: true, contentType: 'books' },
+      ieeePage('https://ieeexplore.ieee.org/book/1')
+    )
+    expect(book?.data.type).toBe('book')
+    expect(book?.data['container-title']).toBeUndefined()
+    const range = readIeee({ ...KIMERA_IEEE, publicationDate: '31 May-31 Aug. 2020' }, ieeePage('https://ieeexplore.ieee.org/document/1'))
+    expect(range?.data.issued).toEqual({ 'date-parts': [[2020, 5]] })
+    const early = readIeee(
+      { ...KIMERA_IEEE, publicationDate: 'Early Access', publicationYear: '2025' },
+      ieeePage('https://ieeexplore.ieee.org/document/1')
+    )
+    expect(early?.data.issued).toEqual({ 'date-parts': [[2025]] })
+  })
+
+  it('accepts a record only from IEEE Xplore', () => {
+    expect(readCapture({ url: 'https://ieeexplore.ieee.org/document/9196885', ieee: KIMERA_IEEE }).ieee).toBeDefined()
+    expect(readCapture({ url: 'https://evil.example/document/9196885', ieee: KIMERA_IEEE }).ieee).toBeUndefined()
+    expect(readCapture({ url: 'https://ieeexplore.ieee.org/document/1', ieee: [1, 2] }).ieee).toBeUndefined()
+    // A record without a title falls back to reading the page as usual.
+    const info = readPage(
+      readCapture({ url: 'https://ieeexplore.ieee.org/document/1', meta: [['og:title', 'Kimera']], ieee: { doi: KIMERA_DOI } })
+    )
+    expect(info.data).toMatchObject({ type: 'webpage', title: 'Kimera' })
   })
 })

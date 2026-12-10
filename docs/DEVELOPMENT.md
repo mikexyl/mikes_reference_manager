@@ -31,7 +31,7 @@ src/main/        Electron main process
   sync.ts          the sync engine (records and files, through rclone)
   rclone.ts        wrapper around the rclone CLI
   accounts.ts      connecting/reconnecting cloud accounts (rclone authorize)
-  metadata.ts      DOI / arXiv / ISBN / title lookups
+  metadata.ts      DOI / arXiv / ISBN / title lookups; preprint <-> published version
   citations.ts     citing: Crossref records and search, keys, BibTeX, formatted references
   pdfinfo.ts       finds a DOI, arXiv ID and title inside a PDF
   zotero.ts        reads a copy of zotero.sqlite
@@ -88,14 +88,29 @@ How a save goes:
 1. The popup asks the service worker (`background.js`) to save the tab, then follows
    its progress in `chrome.storage.session`, so closing the popup doesn't stop it.
 2. The service worker reads the page's `<meta>` tags, JSON-LD and address with
-   `chrome.scripting.executeScript` and posts them to the app.
+   `chrome.scripting.executeScript` and posts them to the app. IEEE Xplore has no
+   citation tags, so there it also sends the record the paper page embeds
+   (`xplGlobal.document.metadata`, trimmed to the paper's fields). The PDF view
+   (`stamp.jsp`) and the PDF (`getPDF.jsp`) carry no record, so it fetches the paper
+   page `/document/<arnumber>/` from inside the tab and reads it from there.
 3. The app (`webpage.ts`, `Library.saveWebPage`) finds a DOI, arXiv ID or ISBN, looks
    it up as the add box does, fills gaps from the page's own tags, and creates the
    item; a page without an identifier becomes an item from its tags. It answers with
-   the PDF link it found (`citation_pdf_url`, or arXiv's).
-4. The service worker downloads the PDF with the browser's cookies, follows one HTML
-   viewer frame if the site wraps the PDF in one (IEEE does), tries from inside the
-   page as a last resort, and posts the bytes to the app.
+   the PDF link it found (`citation_pdf_url`, IEEE's, or arXiv's).
+4. The service worker downloads the PDF with the browser's cookies, follows HTML
+   viewer frames if the site wraps the PDF in one (IEEE does), tries from inside the
+   page as a last resort, and posts the bytes to the app. If that fails (no
+   subscription), it asks the app for `/findPdf`, which looks for the paper on arXiv
+   (`findArxivCopy`: OpenAlex's link from the DOI, else an arXiv search by title words
+   and first author, each checked against the title) and attaches arXiv's PDF.
+
+An arXiv ID is looked up with `lookupArxivPaper`: arXiv's record, replaced by the
+published version's when one is found (the DOI in arXiv's `arxiv:doi`, OpenAlex's
+work for `10.48550/arXiv.<id>`, or a Crossref search for the same title, first
+author and years, journal and proceedings records only), keeping the arXiv ID and
+PDF. Every candidate is checked with `sameWork` (titles nearly equal both ways)
+before it is used. Saving a published version of a paper that is in the library as a
+preprint updates that item (`findPreprintOf`, `upgradePreprint`).
 
 The page is interpreted in the app rather than the extension, so better detection
 ships with the app and the extension rarely needs reloading.
@@ -116,6 +131,7 @@ extension has port 23120 written in.
 | `POST /connector/save`                     | `{ page, collectionId }`: the item, and a PDF link to download |
 | `POST /connector/attach?itemId&url`        | PDF bytes, attached to the item                                |
 | `POST /connector/savePdf?url&collectionId` | PDF bytes of a PDF open in a tab, saved as a new item          |
+| `POST /connector/findPdf`                  | `{ itemId }`: attaches the free copy from arXiv, or 404        |
 | `POST /connector/move`                     | `{ itemId, add, remove }`, for changing Save to after saving   |
 
 **Publishing.** Installing without Developer mode needs the Chrome Web Store: a

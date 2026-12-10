@@ -209,6 +209,15 @@ It understands:
 Metadata comes from doi.org (Crossref and DataCite), arXiv, and Open Library for
 books. For arXiv papers the PDF is downloaded and attached as well.
 
+**arXiv papers that have been published** get the published version's details: the
+journal or conference, volume, pages and DOI, so the item shows where the paper
+appeared. The arXiv ID and arXiv's PDF stay with it. The published version is found
+from the DOI the authors gave arXiv, from [OpenAlex](https://openalex.org) (which
+links preprints to their published versions), or by searching Crossref for the same
+title and first author. A paper that only appeared on arXiv, or at a venue without
+DOIs (NeurIPS, for one), stays a preprint, with the venue arXiv lists in its notes.
+Only the arXiv ID, or the title and first author, are sent to these services.
+
 **From PDF files.** Click **Add files**, or drag PDFs from your file manager and drop
 them anywhere in the window. The app looks for a DOI or arXiv ID inside each PDF and
 fills in the details from it; failing that, it searches by the PDF's title. If
@@ -244,13 +253,22 @@ Browser → **Disconnect browsers** takes the permission back.
 | Page you are on                                                         | What you get                                                                |
 | ----------------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | A paper on a publisher site (IEEE, ACM, Springer, Elsevier, Wiley, ...) | The details, looked up by the page's DOI, and the PDF if the page links one |
-| An arXiv abstract page                                                  | The preprint's details from arXiv, and its PDF                              |
+| IEEE Xplore: a paper's page, its PDF view, or the PDF itself            | The same: the details by DOI, and the PDF                                   |
+| An arXiv abstract page                                                  | The details (of the published version, if there is one), and arXiv's PDF    |
 | A PDF open in a tab                                                     | The PDF, with details found from its address or its text, as for Add files  |
 | Any other page                                                          | A **Web page** item with the title, site, author and date the page gives    |
 
 Your browser downloads the PDF, signed in as you, so papers your university or
 library gives you access to come with their PDF. When the site sends a sign-in page
-instead, the item is still saved and the popup says the PDF is missing.
+instead, the app looks for the paper's free copy on arXiv and attaches that (the
+popup says **free copy from arXiv**). If there is none, the item is still saved and
+the popup says the PDF is missing.
+
+If the paper is already in your library as an arXiv preprint, saving its published
+version (from IEEE Xplore, say) updates that item with the venue, DOI and pages
+instead of adding a second one. Likewise, a paper saved earlier as a plain **Web page**
+(as IEEE Xplore pages were before the extension could read them) becomes the paper
+when you save its page again, keeping its notes, tags and collections.
 
 **Choosing a collection.** **Save to** at the bottom of the popup picks the
 collection, and is remembered for next time. Changing it after the paper is saved
@@ -273,7 +291,8 @@ field, <kbd>Esc</kbd> cancels, and clicking elsewhere also saves.
 - **More fields** shows every field, including empty ones (volume, issue, pages,
   ISBN, ISSN, citation key and so on).
 - **Update metadata** looks the item up online again by its DOI, arXiv ID or title
-  and fills in the fields. It is also in the item's right-click menu as **Update
+  and fills in the fields. For an arXiv preprint that has since been published, this
+  brings in the journal or conference. It is also in the item's right-click menu as **Update
   metadata online**.
 
 **Deleting.** Press <kbd>Delete</kbd>, or right-click and choose **Move to Trash**.

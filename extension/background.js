@@ -3,8 +3,9 @@
 // along through chrome.storage.session ("save:<tabId>").
 //
 // The app works out what a page is about; this side only captures the page's
-// <meta> tags and JSON-LD, and downloads PDFs with the browser's own sign-in
-// (so papers your library or institution gives you access to come along).
+// <meta> tags and JSON-LD (and, on IEEE Xplore, the record its pages embed), and
+// downloads PDFs with the browser's own sign-in (so papers your library or
+// institution gives you access to come along).
 
 const APP = 'http://127.0.0.1:23120/connector'
 
@@ -46,7 +47,77 @@ const q = (params) =>
 // ---------- reading the page ----------
 
 /** Runs inside the tab. Must not use anything from this file. */
-function capturePage() {
+async function capturePage() {
+  // IEEE Xplore has no citation_* tags. Its paper pages carry the record in a script
+  // (xplGlobal.document.metadata); its PDF view (stamp.jsp) and PDFs (getPDF.jsp) carry
+  // nothing, so the record is read from the paper page, which the browser can fetch
+  // with the reader's own sign-in.
+  async function ieeeRecord() {
+    if (!/(^|\.)ieeexplore\.ieee\.org$/i.test(location.hostname)) return undefined
+    const id = location.pathname.match(/\/document\/(\d+)/)?.[1] ?? new URLSearchParams(location.search).get('arnumber')
+    if (!id || !/^\d+$/.test(id)) return undefined
+    const read = (text) => {
+      const m = text.match(/xplGlobal\.document\.metadata\s*=\s*(\{.*?\});\s*$/m)
+      if (!m) return undefined
+      try {
+        const rec = JSON.parse(m[1])
+        return String(rec?.articleNumber) === id ? rec : undefined
+      } catch {
+        return undefined
+      }
+    }
+    let rec
+    for (const s of document.querySelectorAll('script:not([src])')) {
+      if (s.textContent.includes('xplGlobal.document.metadata')) rec ??= read(s.textContent)
+    }
+    if (!rec) {
+      try {
+        const res = await fetch(`/document/${id}/`, { credentials: 'include' })
+        if (res.ok) rec = read(await res.text())
+      } catch {
+        /* the save goes on with what the page itself shows */
+      }
+    }
+    if (!rec) return undefined
+    // Only what describes the paper; the record also holds details of the reader's account.
+    const keep = [
+      'articleNumber',
+      'title',
+      'formulaStrippedArticleTitle',
+      'authors',
+      'publicationTitle',
+      'displayPublicationTitle',
+      'publicationDate',
+      'publicationYear',
+      'volume',
+      'issue',
+      'startPage',
+      'endPage',
+      'doi',
+      'isbn',
+      'issn',
+      'publisher',
+      'abstract',
+      'pdfUrl',
+      'contentType',
+      'isConference',
+      'isJournal',
+      'isEarlyAccess',
+      'isBook',
+      'isBookWithoutChapters',
+      'isChapter',
+      'isStandard'
+    ]
+    const out = {}
+    for (const k of keep) if (rec[k] !== undefined) out[k] = rec[k]
+    out.authors = (Array.isArray(rec.authors) ? rec.authors : []).map((a) => ({
+      firstName: a?.firstName,
+      lastName: a?.lastName,
+      name: a?.name
+    }))
+    return out
+  }
+
   const meta = []
   for (const m of document.querySelectorAll('meta[name], meta[property]')) {
     const name = m.getAttribute('name') || m.getAttribute('property')
@@ -61,7 +132,8 @@ function capturePage() {
     contentType: document.contentType,
     meta,
     jsonLd,
-    canonical: document.querySelector('link[rel="canonical"]')?.href
+    canonical: document.querySelector('link[rel="canonical"]')?.href,
+    ieee: await ieeeRecord()
   }
 }
 
@@ -75,7 +147,7 @@ async function capture(tab) {
     /* some pages (the Chrome Web Store, for one) cannot be read; save the address and title */
   }
   page ??= { url: tab.url, title: tab.title, meta: [], jsonLd: [] }
-  if (!page.contentType && /\.pdf$/i.test(new URL(page.url).pathname)) page.contentType = 'application/pdf'
+  if (!page.contentType && /(\.pdf|\/getPDF\.jsp)$/i.test(new URL(page.url).pathname)) page.contentType = 'application/pdf'
   return page
 }
 
@@ -117,6 +189,7 @@ async function fetchPdfInPage(url) {
 
 async function fetchPdf(url, tabId) {
   let problem = 'The PDF could not be downloaded.'
+  const found = [url]
   let next = url
   for (let hop = 0; hop < 3 && next; hop++) {
     let res
@@ -133,12 +206,17 @@ async function fetchPdf(url, tabId) {
     if (isPdf(bytes)) return bytes
     problem = 'The site sent a web page instead of the PDF. You may need to sign in, or have access to this paper.'
     next = framedPdfUrl(new TextDecoder().decode(bytes.subarray(0, 1_000_000)), res.url)
+    if (next) found.push(next)
   }
-  try {
-    const [res] = await chrome.scripting.executeScript({ target: { tabId }, func: fetchPdfInPage, args: [url] })
-    if (res?.result) return Uint8Array.from(atob(res.result), (c) => c.charCodeAt(0))
-  } catch {
-    /* the tab may have moved on */
+  // Some sites refuse requests that do not come from their own pages: ask from the tab,
+  // the innermost address first (the PDF inside a viewer page).
+  for (const u of found.reverse()) {
+    try {
+      const [res] = await chrome.scripting.executeScript({ target: { tabId }, func: fetchPdfInPage, args: [u] })
+      if (res?.result) return Uint8Array.from(atob(res.result), (c) => c.charCodeAt(0))
+    } catch {
+      break /* the tab may have moved on */
+    }
   }
   throw new Error(problem)
 }
@@ -167,7 +245,8 @@ async function saveTab(tabId, collectionId) {
     await setState(tabId, { phase: 'saving', collectionId, at: Date.now() }, true)
     const tab = await chrome.tabs.get(tabId)
     const page = await capture(tab)
-    if (page.contentType === 'application/pdf') {
+    // A PDF on its own. (A PDF that comes with its paper's record is saved like the paper's page.)
+    if (page.contentType === 'application/pdf' && !page.ieee) {
       await setState(tabId, { pdf: 'downloading' })
       const bytes = await fetchPdf(page.url, tabId)
       const r = await call(`/savePdf${q({ url: page.url, collectionId })}`, { method: 'POST', body: bytes })
@@ -176,7 +255,7 @@ async function saveTab(tabId, collectionId) {
       return
     }
     const r = await call('/save', { method: 'POST', json: { page, collectionId } })
-    const wantPdf = !r.item.hasPdf && !!r.pdfUrl
+    const wantPdf = !r.item.hasPdf && (!!r.pdfUrl || r.canFindFreePdf)
     await setState(tabId, {
       phase: 'saved',
       item: r.item,
@@ -185,20 +264,38 @@ async function saveTab(tabId, collectionId) {
       pdf: r.item.hasPdf ? 'attached' : wantPdf ? 'downloading' : 'none'
     })
     badge(tabId, '✓', '#2f9e5b')
-    if (!wantPdf) return
-    try {
-      const bytes = await fetchPdf(r.pdfUrl, tabId)
-      const a = await call(`/attach${q({ itemId: r.item.id, url: r.pdfUrl })}`, { method: 'POST', body: bytes })
-      await setState(tabId, { item: a.item, pdf: 'attached' })
-    } catch (e) {
-      await setState(tabId, { pdf: 'failed', pdfError: e.message })
-    }
+    if (wantPdf) await attachPdf(tabId, r)
   } catch (e) {
     await setState(tabId, { phase: 'error', error: e.message, errorKind: e.kind ?? 'failed' })
     badge(tabId, '!', '#d23b3b')
   } finally {
     running.delete(tabId)
   }
+}
+
+/** The page's PDF, downloaded with the browser's sign-in; failing that, a free copy on arXiv. */
+async function attachPdf(tabId, saved) {
+  let problem
+  if (saved.pdfUrl) {
+    try {
+      const bytes = await fetchPdf(saved.pdfUrl, tabId)
+      const a = await call(`/attach${q({ itemId: saved.item.id, url: saved.pdfUrl })}`, { method: 'POST', body: bytes })
+      await setState(tabId, { item: a.item, pdf: 'attached' })
+      return
+    } catch (e) {
+      problem = e.message
+    }
+  }
+  if (saved.canFindFreePdf) {
+    try {
+      const a = await call('/findPdf', { method: 'POST', json: { itemId: saved.item.id } })
+      await setState(tabId, { item: a.item, pdf: 'attached', pdfFrom: a.source })
+      return
+    } catch (e) {
+      problem = problem ? `${problem} ${e.message}` : e.message
+    }
+  }
+  await setState(tabId, saved.pdfUrl ? { pdf: 'failed', pdfError: problem } : { pdf: 'none' })
 }
 
 /** The popup's "Save to" menu changed after saving: move the item. */

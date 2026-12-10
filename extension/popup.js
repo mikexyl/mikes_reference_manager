@@ -50,7 +50,7 @@ function render(state) {
   pdf.classList.toggle('ok', state.pdf === 'attached')
   pdf.textContent =
     {
-      attached: '✓ PDF attached',
+      attached: state.pdfFrom ? `✓ PDF attached (free copy from ${state.pdfFrom})` : '✓ PDF attached',
       downloading: 'Downloading the PDF…',
       none: 'No PDF found on this page.',
       failed: `PDF not attached: ${state.pdfError ?? 'download failed.'}`

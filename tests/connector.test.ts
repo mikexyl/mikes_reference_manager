@@ -2,15 +2,17 @@ import { mkdtempSync } from 'node:fs'
 import { request } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { collectionTree, ConnectorServer } from '../src/main/connector'
 import { Library } from '../src/main/library'
 import { LibraryPaths, LibraryState, LibraryStore } from '../src/main/store'
 import type { SyncEngine } from '../src/main/sync'
+import { FAKE_PDF, fakeWeb, KIMERA_DOI, KIMERA_IEEE, KIMERA_TITLE, KIMERA_WEB } from './fixtures/web'
 
 const EXT = 'chrome-extension://abcdefghijklmnopabcdefghijklmnop'
 const servers: ConnectorServer[] = []
 afterEach(async () => {
+  vi.unstubAllGlobals()
   await Promise.all(servers.splice(0).map((s) => s.stop()))
 })
 
@@ -71,7 +73,6 @@ const blog = (url = 'https://blog.example/post') => ({
   meta: [['og:title', 'A post about mapping']],
   jsonLd: []
 })
-const FAKE_PDF = new Uint8Array(Buffer.from('%PDF-1.4\n% not a real document\n'))
 
 describe('connector server', () => {
   it('answers ping, and refuses web pages and other hosts', async () => {
@@ -184,6 +185,138 @@ describe('connector server', () => {
     const again = await call('POST', `/savePdf?url=${url}`, { bytes: FAKE_PDF })
     expect(again.body).toMatchObject({ created: false, item: { id: res.body.item.id } })
     expect(store.getItem(res.body.item.id)?.attachments).toHaveLength(1)
+  })
+
+  it('saves IEEE papers with their venue, and finds a free PDF when IEEE gives none', async () => {
+    const { call, library, store } = await setup()
+    await call('POST', '/pair')
+    fakeWeb(KIMERA_WEB)
+    const ieee = (url: string, contentType = 'text/html') => ({
+      url,
+      title: 'IEEE Xplore',
+      contentType,
+      meta: [],
+      jsonLd: [],
+      ieee: KIMERA_IEEE
+    })
+
+    const saved = await call('POST', '/save', { body: { page: ieee('https://ieeexplore.ieee.org/document/9196885') } })
+    expect(saved.body).toMatchObject({
+      created: true,
+      canFindFreePdf: true,
+      pdfUrl: 'https://ieeexplore.ieee.org/stamp/stamp.jsp?tp=&arnumber=9196885',
+      item: { title: KIMERA_TITLE, type: 'Conference paper', year: 2020, hasPdf: false }
+    })
+    const id = saved.body.item.id
+    // Crossref's record, with what only IEEE gives (the abstract, ISBN) filled in.
+    expect(store.getItem(id)?.data).toMatchObject({
+      'container-title': '2020 IEEE International Conference on Robotics and Automation (ICRA)',
+      DOI: KIMERA_DOI,
+      ISBN: '978-1-7281-7395-5',
+      abstract: 'We provide an open-source C++ library for real-time metric-semantic visual-inertial SLAM.'
+    })
+
+    // The PDF view and the PDF are the same paper.
+    const view = await call('POST', '/save', { body: { page: ieee('https://ieeexplore.ieee.org/stamp/stamp.jsp?tp=&arnumber=9196885') } })
+    expect(view.body).toMatchObject({ created: false, item: { id } })
+    const pdfUrl = 'https://ieeexplore.ieee.org/stampPDF/getPDF.jsp?tp=&arnumber=9196885&ref='
+    const pdf = await call('POST', '/save', { body: { page: ieee(pdfUrl, 'application/pdf') } })
+    expect(pdf.body).toMatchObject({ created: false, pdfUrl, item: { id } })
+
+    // No subscription: the extension asks for the arXiv copy.
+    const free = await call('POST', '/findPdf', { body: { itemId: id } })
+    expect(free.body).toMatchObject({ source: 'arXiv', item: { id, hasPdf: true } })
+    expect(store.getItem(id)?.data.arxiv).toBe('1910.02490')
+    expect(store.getItem(id)?.attachments.map((a) => a.title)).toEqual(['1910.02490.pdf'])
+
+    // An ordinary web page has nothing to look for.
+    const page = await call('POST', '/save', { body: { page: blog() } })
+    expect(page.body.canFindFreePdf).toBe(false)
+    const none = await call('POST', '/findPdf', { body: { itemId: page.body.item.id } })
+    expect(none.status).toBe(404)
+    expect(none.body.error).toMatch(/No free copy/)
+    expect(library.findDuplicate({ type: 'article', title: 'x', arxiv: '1910.02490' })?.id).toBe(id)
+  })
+
+  it('turns an IEEE page saved earlier as a web page into the paper', async () => {
+    const { call, store, library } = await setup()
+    await call('POST', '/pair')
+    const coll = library.createCollection('SLAM')
+    // What saving the page did before the app could read IEEE Xplore's record.
+    const old = store.put(
+      store.newItem({
+        data: {
+          type: 'webpage',
+          title: KIMERA_TITLE,
+          'container-title': 'IEEE Xplore',
+          URL: 'https://ieeexplore.ieee.org/document/9196885',
+          accessed: { 'date-parts': [[2026, 12, 9]] },
+          note: 'Read section 3'
+        },
+        collections: [coll.id],
+        tags: ['to-read']
+      })
+    )
+    fakeWeb(KIMERA_WEB)
+    const r = await call('POST', '/save', {
+      body: {
+        page: {
+          url: 'https://ieeexplore.ieee.org/document/9196885',
+          canonical: 'https://ieeexplore.ieee.org/document/9196885',
+          meta: [],
+          jsonLd: [],
+          ieee: KIMERA_IEEE
+        }
+      }
+    })
+    expect(r.body).toMatchObject({ created: false, item: { id: old.id, type: 'Conference paper' } })
+    expect(store.items()).toHaveLength(1)
+    const it = store.getItem(old.id)!
+    expect(it.data).toMatchObject({
+      type: 'paper-conference',
+      'container-title': '2020 IEEE International Conference on Robotics and Automation (ICRA)',
+      DOI: KIMERA_DOI,
+      note: 'Read section 3'
+    })
+    expect(it.data.accessed).toBeUndefined()
+    expect(it.collections).toEqual([coll.id])
+    expect(it.tags).toEqual(['to-read'])
+  })
+
+  it('gives a paper saved from arXiv the venue of its published version', async () => {
+    const { call, store } = await setup()
+    await call('POST', '/pair')
+    const preprint = store.put(
+      store.newItem({
+        data: {
+          type: 'article',
+          title: KIMERA_TITLE,
+          publisher: 'arXiv',
+          number: 'arXiv:1910.02490',
+          DOI: '10.48550/arXiv.1910.02490',
+          arxiv: '1910.02490',
+          URL: 'https://arxiv.org/abs/1910.02490',
+          note: 'Read for the reading group'
+        }
+      })
+    )
+    // Saving it from IEEE Xplore later updates the item instead of adding a second one.
+    fakeWeb(KIMERA_WEB)
+    const r = await call('POST', '/save', {
+      body: { page: { url: 'https://ieeexplore.ieee.org/document/9196885', meta: [], jsonLd: [], ieee: KIMERA_IEEE } }
+    })
+    expect(r.body).toMatchObject({ created: false, item: { id: preprint.id, type: 'Conference paper' } })
+    expect(store.items()).toHaveLength(1)
+    const data = store.getItem(preprint.id)!.data
+    expect(data).toMatchObject({ DOI: KIMERA_DOI, arxiv: '1910.02490', publisher: 'IEEE', note: 'Read for the reading group' })
+    expect(data.number).toBeUndefined()
+    expect(data.URL).not.toMatch(/arxiv/)
+
+    // Saving an arXiv page now finds the venue too.
+    const arxiv = await call('POST', '/save', {
+      body: { page: { url: 'https://arxiv.org/abs/1910.02490v3', meta: [['citation_arxiv_id', '1910.02490']], jsonLd: [] } }
+    })
+    expect(arxiv.body).toMatchObject({ created: false, item: { id: preprint.id, type: 'Conference paper' } })
   })
 
   it('rejects bad requests and forgets browsers on disconnect', async () => {

@@ -92,7 +92,15 @@ export function collectionTree(list: Collection[]): ConnectorCollection[] {
 }
 
 function saved(r: BrowserSaveResult) {
-  return { item: itemSummary(r.item), created: r.created, addedToCollection: r.addedToCollection, pdfUrl: r.pdfUrl }
+  const d = r.item.data
+  return {
+    item: itemSummary(r.item),
+    created: r.created,
+    addedToCollection: r.addedToCollection,
+    pdfUrl: r.pdfUrl,
+    // Whether /findPdf could look for a free copy if the PDF on the page cannot be had.
+    canFindFreePdf: !!(d.arxiv || d.DOI)
+  }
 }
 
 function readBytes(req: IncomingMessage, limit: number): Promise<Uint8Array> {
@@ -265,6 +273,12 @@ export class ConnectorServer extends EventEmitter {
       case 'POST /connector/attach': {
         const bytes = await readBytes(req, MAX_FILE)
         return { item: itemSummary(lib.attachPdfFromBrowser(required(query('itemId'), 'itemId'), bytes, required(query('url'), 'url'))) }
+      }
+      case 'POST /connector/findPdf': {
+        const body = await readJson(req)
+        const item = await lib.attachFreePdf(required(optionalString(body.itemId), 'itemId'))
+        if (!item) throw new HttpError(404, 'No free copy was found on arXiv either.')
+        return { item: itemSummary(item), source: 'arXiv' }
       }
       case 'POST /connector/move': {
         const body = await readJson(req)

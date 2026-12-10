@@ -7,6 +7,8 @@ import { parseDate } from '@shared/util'
 //   arXiv -> export.arxiv.org Atom API
 //   ISBN  -> Open Library
 //   title -> Crossref bibliographic search, then DOI lookup
+//   arXiv <-> published version -> the DOI arXiv lists, OpenAlex (which links a paper's
+//            copies), then a title-and-author search of Crossref or arXiv
 // No personal data is sent; only the identifier or title being looked up.
 
 export const USER_AGENT = 'MikesShelf (desktop reference manager; +https://github.com/mikexyl/mikes_reference_manager)'
@@ -18,6 +20,8 @@ export interface LookupResult {
   data: ItemData
   /** Direct link to a freely available PDF (arXiv). */
   pdfUrl?: string
+  /** arXiv only: the DOI of the journal or conference version, as the authors gave it to arXiv. */
+  publishedDoi?: string
 }
 
 const DOI_RE = /\b(10\.\d{4,9}\/[^\s"'<>]+)/i
@@ -225,12 +229,29 @@ export async function lookupDoi(doi: string): Promise<LookupResult> {
 
 const xml = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '@', removeNSPrefix: false })
 
-export function parseArxivAtom(body: string, id: string): LookupResult {
+/** fast-xml-parser's output is untyped. */
+type XmlNode = any
+
+function arxivEntries(body: string): XmlNode[] {
   const feed = xml.parse(body)?.feed
-  const entry = Array.isArray(feed?.entry) ? feed.entry[0] : feed?.entry
-  if (!entry || !entry.title || String(entry.id ?? '').includes('api/errors')) throw new Error(`arXiv paper not found: ${id}`)
+  const entries = Array.isArray(feed?.entry) ? feed.entry : feed?.entry ? [feed.entry] : []
+  return entries.filter((e: { id?: unknown; title?: unknown }) => e?.title && !String(e.id ?? '').includes('api/errors'))
+}
+
+export function parseArxivAtom(body: string, id: string): LookupResult {
+  const entry = arxivEntries(body)[0]
+  if (!entry) throw new Error(`arXiv paper not found: ${id}`)
+  return arxivEntry(entry)
+}
+
+/** All papers in an arXiv search result. */
+export function parseArxivFeed(body: string): LookupResult[] {
+  return arxivEntries(body).map(arxivEntry)
+}
+
+function arxivEntry(entry: XmlNode): LookupResult {
   const text = (v: unknown) =>
-    String(v ?? '')
+    String((v && typeof v === 'object' ? (v as Record<string, unknown>)['#text'] : v) ?? '')
       .replace(/\s+/g, ' ')
       .trim()
   const authors = (Array.isArray(entry.author) ? entry.author : [entry.author]).filter(Boolean)
@@ -257,7 +278,12 @@ export function parseArxivAtom(body: string, id: string): LookupResult {
     note: entry['arxiv:journal_ref'] ? `Published in: ${text(entry['arxiv:journal_ref'])}` : undefined
   })
   if (data.issued) delete data.issued.raw
-  return { data, pdfUrl: pdf?.['@href'] ? String(pdf['@href']).replace(/^http:/, 'https:') : `https://arxiv.org/pdf/${absId}` }
+  const publishedDoi = parseIdentifier(text(entry['arxiv:doi']))
+  return {
+    data,
+    pdfUrl: pdf?.['@href'] ? String(pdf['@href']).replace(/^http:/, 'https:') : `https://arxiv.org/pdf/${absId}`,
+    publishedDoi: publishedDoi?.kind === 'doi' ? publishedDoi.value : undefined
+  }
 }
 
 export async function lookupArxiv(id: string): Promise<LookupResult> {
@@ -321,12 +347,179 @@ export async function searchByTitle(title: string): Promise<LookupResult> {
   return lookupDoi(best.it.DOI)
 }
 
+// ---------- preprints and their published versions ----------
+
+/** What OpenAlex knows about a work: its main DOI and where copies of it are. */
+export interface OpenAlexWork {
+  doi?: string
+  locations?: { landing_page_url?: string | null; pdf_url?: string | null }[]
+}
+
+export function isArxivDoi(doi: string): boolean {
+  return /^10\.48550\/arxiv\./i.test(doi.trim())
+}
+
+/** OpenAlex merges a preprint and its journal or conference version into one work. */
+export async function lookupOpenAlex(doi: string): Promise<OpenAlexWork | undefined> {
+  const res = await fetchWithTimeout(
+    `https://api.openalex.org/works/doi:${encodeURIComponent(doi).replace(/%2F/g, '/')}?select=doi,locations`,
+    {},
+    10000
+  )
+  if (res.status === 404) return undefined
+  if (!res.ok) throw new Error(`OpenAlex lookup failed (${res.status})`)
+  return (await res.json()) as OpenAlexWork
+}
+
+/** The work's DOI, unless that is only the arXiv one (nothing published, or no DOI for it). */
+export function publishedDoiOf(work: OpenAlexWork | undefined): string | undefined {
+  const id = work?.doi ? parseIdentifier(work.doi) : undefined
+  return id?.kind === 'doi' && !isArxivDoi(id.value) ? id.value : undefined
+}
+
+/** The arXiv ID among the work's copies. */
+export function arxivIdOf(work: OpenAlexWork | undefined): string | undefined {
+  for (const l of work?.locations ?? []) {
+    for (const u of [l.landing_page_url, l.pdf_url]) {
+      if (!u || !/^https?:\/\/(www\.|export\.)?arxiv\.org\//i.test(u)) continue
+      const id = parseIdentifier(u)
+      if (id?.kind === 'arxiv') return id.value
+    }
+  }
+  return undefined
+}
+
+/** Two records are of the same paper: titles may differ a little between preprint and published version. */
+export function sameWork(a: ItemData, b: ItemData): boolean {
+  if (!a.title || !b.title) return false
+  return titleSimilarity(a.title, b.title) >= 0.7 && titleSimilarity(b.title, a.title) >= 0.7
+}
+
+function plainName(s?: string): string {
+  return (s ?? '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z ]+/g, ' ')
+    .trim()
+}
+
+/** The first authors' family names agree ("Rodriguez" and "Gómez Rodríguez" do). */
+export function sameFirstAuthor(a?: string, b?: string): boolean {
+  const x = plainName(a)
+  const y = plainName(b)
+  return !!x && !!y && (x === y || x.endsWith(` ${y}`) || y.endsWith(` ${x}`))
+}
+
+const PUBLISHED_TYPES = new Set(['journal-article', 'proceedings-article', 'book-chapter'])
+
+export interface CrossrefHit {
+  DOI: string
+  type?: string
+  title?: string[]
+  author?: { family?: string }[]
+  issued?: { 'date-parts'?: (number | null)[][] }
+}
+
+/**
+ * The journal or conference version of a preprint among Crossref search results: same title
+ * (nearly), same first author, published around the same time. Reposts are not it.
+ */
+export function pickPublishedVersion(hits: CrossrefHit[], preprint: ItemData): string | undefined {
+  const year = preprint.issued?.['date-parts']?.[0]?.[0]
+  for (const h of hits) {
+    const title = h.title?.[0]
+    if (!PUBLISHED_TYPES.has(h.type ?? '') || !title || !preprint.title) continue
+    if (titleSimilarity(preprint.title, title) < 0.85 || titleSimilarity(title, preprint.title) < 0.85) continue
+    if (!sameFirstAuthor(preprint.author?.[0]?.family, h.author?.[0]?.family)) continue
+    const y = h.issued?.['date-parts']?.[0]?.[0]
+    if (year && y && (y < year - 1 || y > year + 6)) continue
+    return h.DOI
+  }
+  return undefined
+}
+
+async function searchCrossrefFor(preprint: ItemData): Promise<string | undefined> {
+  const family = preprint.author?.[0]?.family
+  if (!preprint.title || !family) return undefined
+  const url =
+    'https://api.crossref.org/works?rows=5&select=DOI,title,author,issued,type' +
+    `&query.bibliographic=${encodeURIComponent(preprint.title)}&query.author=${encodeURIComponent(family)}`
+  const res = await fetchWithTimeout(url, {}, 10000)
+  if (!res.ok) throw new Error(`Crossref search failed (${res.status})`)
+  const body = (await res.json()) as { message?: { items?: CrossrefHit[] } }
+  return pickPublishedVersion(body.message?.items ?? [], preprint)
+}
+
+/** An arXiv search for a paper: words of its title and its first author's family name. */
+export function arxivSearchQuery(paper: ItemData): string | undefined {
+  const family = plainName(paper.author?.[0]?.family).split(' ').pop()
+  const words = [...new Set((paper.title ?? '').split(/[^A-Za-z]+/).filter((w) => w.length >= 4))].slice(0, 6)
+  if (!family || words.length < 2) return undefined
+  return [`au:${family}`, ...words.map((w) => `ti:${w}`)].join(' AND ')
+}
+
+async function searchArxivFor(published: ItemData): Promise<string | undefined> {
+  const query = arxivSearchQuery(published)
+  if (!query) return undefined
+  const res = await fetchWithTimeout(`https://export.arxiv.org/api/query?max_results=5&search_query=${encodeURIComponent(query)}`)
+  if (!res.ok) throw new Error(`arXiv search failed (${res.status})`)
+  const match = parseArxivFeed(await res.text()).find(
+    (r) => sameWork(r.data, published) && sameFirstAuthor(r.data.author?.[0]?.family, published.author?.[0]?.family)
+  )
+  return match?.data.arxiv
+}
+
+/** The published version's details, keeping the arXiv ID (and arXiv's abstract when the publisher gives none). */
+export function withPreprint(published: ItemData, preprint: ItemData): ItemData {
+  return prune({ ...published, arxiv: preprint.arxiv, abstract: published.abstract ?? preprint.abstract })
+}
+
+async function findPublishedVersion(preprint: LookupResult): Promise<LookupResult | undefined> {
+  const candidates: (() => Promise<string | undefined>)[] = [
+    async () => preprint.publishedDoi,
+    async () => publishedDoiOf(await lookupOpenAlex(`10.48550/arXiv.${preprint.data.arxiv}`)),
+    () => searchCrossrefFor(preprint.data)
+  ]
+  const tried = new Set<string>()
+  for (const next of candidates) {
+    try {
+      const doi = await next()
+      if (!doi || isArxivDoi(doi) || tried.has(doi.toLowerCase())) continue
+      tried.add(doi.toLowerCase())
+      const published = await lookupDoi(doi)
+      if (sameWork(published.data, preprint.data)) return published
+    } catch {
+      /* try the next source */
+    }
+  }
+  return undefined
+}
+
+/**
+ * An arXiv paper, described as published (journal or conference, pages, DOI)
+ * when it has been, so the venue shows; the PDF stays arXiv's free copy.
+ */
+export async function lookupArxivPaper(id: string): Promise<LookupResult> {
+  const preprint = await lookupArxiv(id)
+  const published = await findPublishedVersion(preprint)
+  return published ? { data: withPreprint(published.data, preprint.data), pdfUrl: preprint.pdfUrl } : preprint
+}
+
+/** The arXiv ID of a published paper's free copy, checked against the paper's title. */
+export async function findArxivCopy(published: ItemData): Promise<string | undefined> {
+  if (!published.DOI || isArxivDoi(published.DOI)) return undefined
+  const linked = arxivIdOf(await lookupOpenAlex(cleanDoi(published.DOI)).catch(() => undefined))
+  if (linked && sameWork((await lookupArxiv(linked)).data, published)) return linked
+  return searchArxivFor(published)
+}
+
 export async function lookup(id: Identifier): Promise<LookupResult> {
   switch (id.kind) {
     case 'doi':
       return lookupDoi(id.value)
     case 'arxiv':
-      return lookupArxiv(id.value)
+      return lookupArxivPaper(id.value)
     case 'isbn':
       return lookupIsbn(id.value)
     case 'title':

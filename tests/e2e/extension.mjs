@@ -6,11 +6,13 @@
 //
 // Chrome no longer accepts --load-extension, so the extension is loaded through
 // the DevTools protocol (Extensions.loadUnpacked), which needs a pipe connection;
-// a tiny client for that is below. Needs network access, and port 23120 free.
-// The pairing dialog is answered automatically. Screenshots go to test-results/.
+// a tiny client for that is below. Needs network access. The app under test listens on
+// RM_CONNECTOR_PORT (23129 by default, so a copy of Mike's Shelf you are running is left
+// alone) and the test's copy of the extension is pointed there. The pairing dialog is
+// answered automatically. Screenshots go to test-results/.
 import { _electron as electron } from 'playwright-core'
 import { spawn } from 'node:child_process'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import assert from 'node:assert/strict'
@@ -39,10 +41,11 @@ async function until(what, fn, timeout = 60000) {
 
 // ---------- the app ----------
 
+const port = process.env.RM_CONNECTOR_PORT || '23129'
 const app = await electron.launch({
   executablePath: process.env.RM_APP_EXECUTABLE || join(root, 'node_modules/.bin/electron'),
   args: process.env.RM_APP_EXECUTABLE ? [] : [join(root, 'out/main/index.js')],
-  env: { ...process.env, RM_DATA_DIR: join(base, 'app'), ELECTRON_ENABLE_LOGGING: '0' }
+  env: { ...process.env, RM_CONNECTOR_PORT: port, RM_DATA_DIR: join(base, 'app'), ELECTRON_ENABLE_LOGGING: '0' }
 })
 const win = await app.firstWindow()
 await win.waitForSelector('.app')
@@ -58,8 +61,13 @@ await app.evaluate(({ dialog, shell }) => {
 })
 const status = await api('connectorStatus')
 assert.ok(status.listening, `connector not listening: ${status.error}`)
-const extensionDir = await api('showExtensionFolder')
-step(`app is listening on 127.0.0.1:${status.port}; extension copied to ${extensionDir}`)
+const appExtension = await api('showExtensionFolder')
+// The test's own copy of the extension, talking to the app under test.
+const extensionDir = join(base, 'extension')
+cpSync(appExtension, extensionDir, { recursive: true })
+const bg = join(extensionDir, 'background.js')
+writeFileSync(bg, readFileSync(bg, 'utf8').replace('http://127.0.0.1:23120/', `http://127.0.0.1:${status.port}/`))
+step(`app is listening on 127.0.0.1:${status.port}; extension copied to ${appExtension}`)
 
 // ---------- Chrome, driven over a DevTools pipe ----------
 
@@ -225,29 +233,87 @@ try {
   step(`plain web page: "${s.status}": ${s.title} (${s.byline}), ${s.pdf}`)
   await popup.close()
 
-  // 5. A PDF open in a tab.
+  // 5. A PDF open in a tab. ResNet is on arXiv, but it was published at CVPR: that is the venue shown.
   await openTab('https://arxiv.org/pdf/1512.03385')
   popup = await popupFor(await tabIdOf('https://arxiv.org/pdf/1512.03385'))
   s = await savedState(popup, true)
   assert.match(s.title, /Deep Residual Learning/i)
   const resnet = (await api('getSnapshot')).items.find((i) => i.data.arxiv === '1512.03385')
   assert.equal(resnet?.attachments.length, 1)
-  step(`PDF tab: "${s.status}": ${s.title}, ${s.pdf}`)
+  assert.match(resnet.data['container-title'] ?? '', /Computer Vision and Pattern Recognition/)
+  step(`arXiv PDF tab: "${s.status}": ${s.title} (${s.byline}) in ${resnet.data['container-title']}, ${s.pdf}`)
   await popup.close()
 
-  // 6. With the connection switched off in the app, the popup says the app isn't running.
+  // 6. IEEE Xplore, which has no citation tags: a paper page, a PDF view (stamp.jsp) and a PDF
+  //    (getPDF.jsp). The venue comes from Crossref; the PDF from IEEE where this network has
+  //    access to it, otherwise the free copy from arXiv.
+  const ieee = [
+    {
+      what: 'IEEE paper page',
+      url: 'https://ieeexplore.ieee.org/document/9196885',
+      doi: '10.1109/icra40945.2020.9196885',
+      title: /^Kimera: an Open-Source Library/,
+      type: 'Conference paper',
+      venue: '2020 IEEE International Conference on Robotics and Automation (ICRA)'
+    },
+    {
+      what: 'IEEE PDF view',
+      url: 'https://ieeexplore.ieee.org/stamp/stamp.jsp?tp=&arnumber=9440682',
+      doi: '10.1109/tro.2021.3075644',
+      title: /^ORB-SLAM3/,
+      type: 'Journal article',
+      venue: 'IEEE Transactions on Robotics'
+    },
+    {
+      what: 'IEEE PDF tab',
+      url: 'https://ieeexplore.ieee.org/stampPDF/getPDF.jsp?tp=&arnumber=9561090',
+      doi: '10.1109/icra48506.2021.9561090',
+      title: /^Kimera-Multi/,
+      type: 'Conference paper',
+      venue: '2021 IEEE International Conference on Robotics and Automation (ICRA)'
+    }
+  ]
+  for (const [i, c] of ieee.entries()) {
+    const tab = await openTab(c.url)
+    // IEEE Xplore turns away headless browsers (a blank page, then "Unable to Load Page").
+    // Then these cases can only be checked by hand, in a browser with the extension installed.
+    const served = await until(
+      'an IEEE page',
+      () => tab.evaluate('/IEEE Xplore/.test(document.title) && !/Unable to Load Page/i.test(document.title)'),
+      15000
+    ).catch(() => false)
+    if (i === 0 && !served) {
+      step('IEEE Xplore refused the headless browser: IEEE cases skipped (check them by hand)')
+      await cdp('Target.closeTarget', { targetId: tab.targetId })
+      break
+    }
+    popup = await popupFor(await tabIdOf(c.url.slice(0, 40)))
+    s = await savedState(popup, true)
+    assert.match(s.title, c.title)
+    assert.match(s.byline, new RegExp(c.type))
+    assert.match(s.pdf, /PDF attached/)
+    if (i === 0) await popup.shot('ext-06-saved-ieee.png')
+    const it = (await api('getSnapshot')).items.find((x) => x.data.DOI?.toLowerCase() === c.doi)
+    assert.ok(it, `${c.doi} missing`)
+    assert.equal(it.data['container-title'], c.venue)
+    assert.equal(it.attachments.filter((a) => a.contentType === 'application/pdf').length, 1)
+    step(`${c.what}: "${s.status}": ${s.title} (${s.byline}) in ${it.data['container-title']}, ${s.pdf}`)
+    await popup.close()
+  }
+
+  // 7. With the connection switched off in the app, the popup says the app isn't running.
   await api('setConnectorEnabled', false)
   popup = await popupFor(await tabIdOf('https://example.com/'))
   await until('the offline view', async () => (await popup.visibleView()) === 'offline')
   await popup.shot('ext-04-offline.png')
-  step('connection off in the app: popup says Mike's Shelf is not running')
+  step("connection off in the app: popup says Mike's Shelf is not running")
   await api('setConnectorEnabled', true)
   await popup.evaluate(`document.querySelector('[data-view="offline"] [data-action="retry"]').click()`)
   s = await savedState(popup, true)
   step(`switched back on, Try again: "${s.status}"`)
   await popup.close()
 
-  // 7. Disconnecting in the app means the extension has to connect again.
+  // 8. Disconnecting in the app means the extension has to connect again.
   await api('disconnectBrowsers')
   popup = await popupFor(await tabIdOf('https://example.com/'))
   await until('the Connect button again', async () => (await popup.visibleView()) === 'connect')

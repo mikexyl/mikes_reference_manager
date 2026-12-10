@@ -15,7 +15,18 @@ import type {
   ZoteroImportResult
 } from '@shared/types'
 import { attachmentKey, extensionFor, newId, normalizeDoi, nowIso } from '@shared/util'
-import { downloadPdf, lookup, lookupArxiv, lookupDoi, parseIdentifier, searchByTitle, type LookupResult } from './metadata'
+import {
+  downloadPdf,
+  findArxivCopy,
+  isArxivDoi,
+  lookup,
+  lookupArxivPaper,
+  lookupDoi,
+  parseIdentifier,
+  sameWork,
+  searchByTitle,
+  type LookupResult
+} from './metadata'
 import { readPdfInfo } from './pdfinfo'
 import { writeFileAtomic, type LibraryState, type LibraryStore } from './store'
 import type { SyncEngine } from './sync'
@@ -34,6 +45,21 @@ export interface BrowserSaveResult {
 
 function hasPdf(item: Item): boolean {
   return item.attachments.some((a) => a.contentType === 'application/pdf')
+}
+
+/** Saved from arXiv and not (yet) known as published. */
+function isPreprint(d: ItemData): boolean {
+  return !!d.arxiv && (!d.DOI || isArxivDoi(d.DOI))
+}
+
+/** Drops what only describes the arXiv copy, before the published version's details go in. */
+function withoutPreprintFields(d: ItemData): ItemData {
+  const out = { ...d }
+  if (out.publisher === 'arXiv') delete out.publisher
+  if (out.number?.startsWith('arXiv:')) delete out.number
+  if (out.DOI && isArxivDoi(out.DOI)) delete out.DOI
+  if (out.URL && /^https?:\/\/arxiv\.org\//i.test(out.URL)) delete out.URL
+  return out
 }
 
 /** Name for a PDF downloaded from `url`. */
@@ -158,7 +184,7 @@ export class Library {
     }
     const attempts: (() => Promise<LookupResult>)[] = []
     if (info.doi) attempts.push(() => lookupDoi(info.doi!))
-    if (info.arxiv) attempts.push(() => lookupArxiv(info.arxiv!))
+    if (info.arxiv) attempts.push(() => lookupArxivPaper(info.arxiv!))
     if (info.title) attempts.push(() => searchByTitle(info.title!))
     for (const attempt of attempts) {
       try {
@@ -187,8 +213,17 @@ export class Library {
     const data = found ? mergePageData(found.data, page.data) : page.data
     const pdfUrl = page.pdfUrl ?? found?.pdfUrl
     const target = this.validCollection(collectionId)
-    const existing = this.findDuplicate(data) ?? this.findByUrl(data)
-    if (existing) return this.reuse(existing, target, pdfUrl)
+    let existing = this.findDuplicate(data) ?? this.findPreprintOf(data) ?? this.findByUrl(data)
+    if (!existing && page.scholarly) {
+      // Saved before as a plain web page (as IEEE Xplore pages were before the app could
+      // read them): the item becomes the paper.
+      const old = this.findWebPageAt([capture.url, capture.canonical])
+      if (old) {
+        const { accessed: _a, 'container-title': _c, ...keep } = old.data
+        existing = this.store.put({ ...old, data: { ...keep, ...data } })
+      }
+    }
+    if (existing) return this.reuse(this.upgradePreprint(existing, data), target, pdfUrl)
     const item = this.store.put(this.store.newItem({ data, collections: target ? [target] : [] }))
     return { item, created: true, addedToCollection: !!target, pdfUrl }
   }
@@ -208,9 +243,9 @@ export class Library {
     data ??= (await this.metadataForPdf(bytes)) ?? { type: 'document', title: pdfName(url).replace(/\.pdf$/i, '') }
     if (!data.URL) data = { ...data, URL: url }
     const target = this.validCollection(collectionId)
-    const existing = this.findDuplicate(data) ?? this.findByUrl(data)
+    const existing = this.findDuplicate(data) ?? this.findPreprintOf(data) ?? this.findByUrl(data)
     if (existing) {
-      const res = this.reuse(existing, target)
+      const res = this.reuse(this.upgradePreprint(existing, data), target)
       return { ...res, item: this.attachPdfFromBrowser(existing.id, bytes, url) }
     }
     const item = this.store.put(this.store.newItem({ data, collections: target ? [target] : [] }))
@@ -223,6 +258,22 @@ export class Library {
     const item = this.requireItem(itemId)
     if (item.attachments.some((a) => a.size === bytes.length)) return item
     return this.attachBytes(itemId, bytes, pdfName(url, item.data), 'application/pdf')
+  }
+
+  /**
+   * When the publisher's PDF could not be downloaded (no subscription, say): finds the
+   * paper's free copy on arXiv and attaches that. Undefined if there is none.
+   */
+  async attachFreePdf(itemId: string): Promise<Item | undefined> {
+    const item = this.requireItem(itemId)
+    if (hasPdf(item)) return item
+    const arxiv = item.data.arxiv ?? (await findArxivCopy(item.data))
+    if (!arxiv) return undefined
+    const url = `https://arxiv.org/pdf/${arxiv}`
+    const bytes = await downloadPdf(url)
+    const now = this.requireItem(itemId)
+    if (!now.data.arxiv) this.store.put({ ...now, data: { ...now.data, arxiv } })
+    return this.attachPdfFromBrowser(itemId, bytes, url)
   }
 
   /** Moves a just-saved item to another collection (the extension's "Save to" menu). */
@@ -245,6 +296,24 @@ export class Library {
     return this.store.items().find((it) => !it.trashed && !it.data.DOI && it.data.URL?.replace(/#.*$/, '') === url)
   }
 
+  /** A web-page item saved from one of these addresses. */
+  private findWebPageAt(urls: (string | undefined)[]): Item | undefined {
+    const bare = new Set(urls.filter((u): u is string => !!u).map((u) => u.replace(/#.*$/, '')))
+    return this.store.items().find((it) => !it.trashed && it.data.type === 'webpage' && bare.has(it.data.URL?.replace(/#.*$/, '') ?? ''))
+  }
+
+  /** An arXiv-only item for the same paper as `data`, which is a published version (it has a real DOI). */
+  private findPreprintOf(data: ItemData): Item | undefined {
+    if (!data.DOI || isArxivDoi(data.DOI)) return undefined
+    return this.store.items().find((it) => !it.trashed && isPreprint(it.data) && sameWork(it.data, data))
+  }
+
+  /** An item saved as an arXiv preprint takes the details of its published version, keeping the arXiv ID. */
+  private upgradePreprint(existing: Item, data: ItemData): Item {
+    if (!isPreprint(existing.data) || !data.DOI || isArxivDoi(data.DOI)) return existing
+    return this.store.put({ ...existing, data: { ...withoutPreprintFields(existing.data), ...data, arxiv: existing.data.arxiv } })
+  }
+
   private reuse(existing: Item, collectionId: string | undefined, pdfUrl?: string): BrowserSaveResult {
     const add = !!collectionId && !existing.collections.includes(collectionId)
     if (add) this.addToCollection([existing.id], collectionId!)
@@ -256,13 +325,15 @@ export class Library {
     const item = this.requireItem(itemId)
     const d = item.data
     let result: LookupResult | undefined
-    if (d.arxiv && (!d.DOI || /^10\.48550\//i.test(d.DOI))) result = await lookupArxiv(d.arxiv)
+    if (isPreprint(d)) result = await lookupArxivPaper(d.arxiv!)
     else if (d.DOI) result = await lookupDoi(normalizeDoi(d.DOI))
     else if (d.ISBN) result = await lookup({ kind: 'isbn', value: d.ISBN.replace(/[-\s]/g, '') })
     else if (d.title) result = await searchByTitle(d.title)
     if (!result) throw new Error('This item has no DOI, arXiv ID, ISBN or title to look up.')
-    // Keep fields the lookup did not return (e.g. citation key, extra notes).
-    return this.store.put({ ...item, data: { ...d, ...result.data } })
+    // Keep fields the lookup did not return (e.g. citation key, extra notes), but not
+    // arXiv's own when the paper turns out to have been published.
+    const published = isPreprint(d) && !!result.data.DOI && !isArxivDoi(result.data.DOI)
+    return this.store.put({ ...item, data: { ...(published ? withoutPreprintFields(d) : d), ...result.data } })
   }
 
   // ---------- editing ----------

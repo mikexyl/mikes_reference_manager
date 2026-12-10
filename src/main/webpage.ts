@@ -7,8 +7,9 @@ import { cleanAbstract, cleanDoi, parseIdentifier, type Identifier } from './met
 //
 // Publisher pages almost all carry Highwire Press tags (citation_title,
 // citation_doi, citation_pdf_url...), because Google Scholar asks for them.
-// Dublin Core, PRISM, OpenGraph and JSON-LD fill in for the rest. Everything in
-// a capture comes from a web page, so it is treated as untrusted text.
+// Dublin Core, PRISM, OpenGraph and JSON-LD fill in for the rest. IEEE Xplore
+// has none of these: the extension sends the record its pages embed instead.
+// Everything in a capture comes from a web page, so it is treated as untrusted text.
 
 /** What the extension reads from the open tab. */
 export interface PageCapture {
@@ -21,6 +22,8 @@ export interface PageCapture {
   jsonLd: string[]
   /** href of <link rel="canonical">. */
   canonical?: string
+  /** IEEE Xplore: the paper's record (xplGlobal.document.metadata), for its paper page, PDF view or PDF. */
+  ieee?: Record<string, unknown>
 }
 
 export interface PageInfo {
@@ -39,6 +42,7 @@ export interface PageInfo {
 const MAX_META = 1500
 const MAX_LD = 20
 const MAX_TEXT = 20000
+const MAX_RECORD = 500_000
 
 function str(v: unknown, max = MAX_TEXT): string | undefined {
   if (typeof v !== 'string') return undefined
@@ -77,13 +81,22 @@ export function readCapture(raw: unknown): PageCapture {
         .map((s) => str(s, 200000))
         .filter((s): s is string => !!s)
     : []
+  const ieee =
+    /(^|\.)ieeexplore\.ieee\.org$/i.test(new URL(url).hostname) &&
+    r.ieee &&
+    typeof r.ieee === 'object' &&
+    !Array.isArray(r.ieee) &&
+    JSON.stringify(r.ieee).length <= MAX_RECORD
+      ? (r.ieee as Record<string, unknown>)
+      : undefined
   return {
     url,
     title: str(r.title, 1000),
     contentType: str(r.contentType, 200)?.toLowerCase(),
     meta,
     jsonLd,
-    canonical: httpUrl(r.canonical, url)
+    canonical: httpUrl(r.canonical, url),
+    ieee
   }
 }
 
@@ -227,7 +240,82 @@ function prune(d: ItemData): ItemData {
   return d
 }
 
+// ---------- IEEE Xplore ----------
+
+function plain(v: unknown, max = MAX_TEXT): string | undefined {
+  const s = typeof v === 'number' ? String(v) : str(v, max)
+  return s && cleanAbstract(s)?.replace(/\s+/g, ' ')
+}
+
+function ieeeType(rec: Record<string, unknown>): ItemType {
+  const is = (k: string) => rec[k] === true
+  const kind = String(rec.contentType ?? '').toLowerCase()
+  if (is('isConference') || kind === 'conferences') return 'paper-conference'
+  if (is('isStandard') || kind === 'standards') return 'standard'
+  if (is('isChapter')) return 'chapter'
+  if (is('isBook') || is('isBookWithoutChapters') || kind === 'books') return 'book'
+  if (kind === 'magazines') return 'article-magazine'
+  if (is('isJournal') || is('isEarlyAccess') || kind === 'periodicals' || kind === 'journals' || kind === 'early access articles') {
+    return 'article-journal'
+  }
+  return 'document'
+}
+
+/** The first value of a list of {format, value} such as IEEE's ISBNs and ISSNs. */
+function firstValue(v: unknown): string | undefined {
+  return Array.isArray(v) ? v.map((x) => plain((x as Record<string, unknown>)?.value, 40)).find(Boolean) : undefined
+}
+
+/** Reads the record IEEE Xplore embeds in its pages (the one Zotero's IEEE translator uses too). */
+export function readIeee(rec: Record<string, unknown>, capture: PageCapture): PageInfo | undefined {
+  const title = plain(rec.formulaStrippedArticleTitle) ?? plain(rec.title)
+  if (!title) return undefined
+  const isPdf = capture.contentType === 'application/pdf'
+  const number = plain(rec.articleNumber, 20)
+  const doiId = parseIdentifier(plain(rec.doi, 300) ?? '')
+  const doi = doiId?.kind === 'doi' ? doiId.value : undefined
+  const type = ieeeType(rec)
+  const authors = (Array.isArray(rec.authors) ? rec.authors : [])
+    .map((a: Record<string, unknown>) => {
+      const family = plain(a?.lastName, 200)
+      const given = plain(a?.firstName, 200)
+      return family ? { family, ...(given ? { given } : {}) } : parseCreator(plain(a?.name, 300) ?? '')
+    })
+    .filter((c): c is Creator => !!c)
+  const year = plain(rec.publicationYear, 10)
+  let issued = date(plain(rec.publicationDate, 100))
+  if (year && /^\d{4}$/.test(year) && issued?.['date-parts']?.[0]?.[0] !== Number(year)) issued = { 'date-parts': [[Number(year)]] }
+  const venue = type === 'book' || type === 'standard' ? undefined : (plain(rec.displayPublicationTitle) ?? plain(rec.publicationTitle))
+  const data: ItemData = {
+    type,
+    title,
+    author: authors.length ? authors : undefined,
+    'container-title': venue,
+    issued,
+    volume: plain(rec.volume, 50),
+    issue: plain(rec.issue, 50),
+    page: pages(plain(rec.startPage, 20), plain(rec.endPage, 20)),
+    publisher: plain(rec.publisher, 200),
+    ISBN: firstValue(rec.isbn),
+    ISSN: firstValue(rec.issn),
+    DOI: doi && cleanDoi(doi),
+    abstract: cleanAbstract(str(rec.abstract)),
+    URL: number && /^\d+$/.test(number) ? `https://ieeexplore.ieee.org/document/${number}` : capture.url
+  }
+  return {
+    identifiers: doi ? [{ kind: 'doi', value: cleanDoi(doi) }] : [],
+    data: prune(data),
+    scholarly: true,
+    pdfUrl: isPdf ? capture.url : httpUrl(rec.pdfUrl, 'https://ieeexplore.ieee.org/'),
+    isPdf
+  }
+}
+
 export function readPage(capture: PageCapture): PageInfo {
+  if (capture.ieee) {
+    const info = readIeee(capture.ieee, capture)
+    if (info) return info
+  }
   const byName = new Map<string, string[]>()
   for (const [k, v] of capture.meta) byName.set(k, [...(byName.get(k) ?? []), v])
   const all = (...names: string[]) => names.flatMap((n) => byName.get(n) ?? [])
