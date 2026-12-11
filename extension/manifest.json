@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Mike's Shelf Connector",
   "short_name": "Mike's Shelf",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Save papers from publisher sites, arXiv and PDFs to the Mike's Shelf desktop app in one click.",
   "minimum_chrome_version": "116",
   "action": {
